@@ -1,0 +1,32 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Faq extends Model
+{
+    use HasFactory;
+
+    protected $table = 'faqs';
+
+    protected $fillable = [
+        'question',
+        'answer',
+        'category',
+        'display_order',
+        'is_active',
+    ];
+
+    protected $casts = [
+        'display_order' => 'integer',
+        'is_active' => 'boolean',
+    ];
+
+    public function scopeActive($query)
+    {
+        return $query->where('is_active', true)->orderBy('display_order', 'asc')->orderBy('id', 'asc');
+    }
+}
+

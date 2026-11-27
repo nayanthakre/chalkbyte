@@ -1,0 +1,91 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+    html {
+        scroll-behavior: smooth;
+        font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+        color: #52658F;
+        background-color: #FFFFFF;
+    }
+    
+    body {
+        @apply antialiased overflow-x-hidden selection:bg-[#EFF6FF] selection:text-[#0866F5];
+        font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    }
+
+    section[id] {
+        scroll-margin-top: 100px;
+    }
+}
+
+@layer components {
+    .section-container {
+        @apply max-w-[1450px] mx-auto px-4 sm:px-6 lg:px-10 w-full;
+    }
+
+    .section-badge {
+        @apply inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#EFF6FF] text-[#0866F5] text-[13px] font-bold tracking-wider uppercase border border-[#DFEAFF] shadow-xs;
+    }
+
+    .section-heading {
+        @apply text-3xl sm:text-4xl lg:text-[44px] font-extrabold text-[#0B1745] tracking-tight leading-[1.18];
+    }
+
+    .section-subheading {
+        @apply text-base sm:text-lg text-[#52658F] font-normal leading-relaxed max-w-2xl;
+    }
+
+    .primary-button {
+        @apply inline-flex items-center justify-center gap-2.5 px-7 sm:px-8 py-3.5 sm:py-4 rounded-full text-white font-semibold text-base transition-all duration-300 transform hover:-translate-y-0.5 hover:shadow-button-glow;
+        background: linear-gradient(135deg, #1479FF, #0063ED);
+        box-shadow: 0 10px 25px -4px rgba(20, 121, 255, 0.45);
+    }
+
+    .feature-card {
+        @apply bg-white rounded-[22px] border border-[#DFEAFF] p-5 sm:p-6 shadow-soft-card hover:shadow-soft-hover hover:border-[#1479FF]/40 transition-all duration-300;
+    }
+
+    .info-card {
+        @apply bg-white rounded-[24px] border border-[#DFEAFF] p-7 sm:p-9 shadow-soft-card hover:shadow-soft-hover transition-all duration-300;
+    }
+
+    .icon-box {
+        @apply w-13 h-13 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center text-white flex-shrink-0;
+        background: linear-gradient(135deg, #4CA0FF, #0759ED);
+    }
+
+    .soft-shadow {
+        box-shadow: 0 12px 35px -5px rgba(8, 102, 245, 0.08), 0 4px 12px -2px rgba(8, 102, 245, 0.04);
+    }
+
+    .bg-gradient-cta {
+        background: linear-gradient(135deg, #1479FF, #0063ED);
+    }
+
+    .bg-gradient-soft {
+        background: linear-gradient(135deg, #FFFFFF, #F4F8FF);
+    }
+
+    .bg-gradient-icon {
+        background: linear-gradient(135deg, #4CA0FF, #0759ED);
+    }
+}
+
+/* Custom background decorative elements */
+.decor-circle-light {
+    position: absolute;
+    border-radius: 9999px;
+    background: radial-gradient(circle, rgba(20, 121, 255, 0.08) 0%, rgba(239, 246, 255, 0) 70%);
+    pointer-events: none;
+    z-index: 0;
+}
+
+.decor-dots-grid {
+    background-image: radial-gradient(#1479FF 1.5px, transparent 1.5px);
+    background-size: 16px 16px;
+    opacity: 0.25;
+}

@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 500" fill="none">
+  <defs>
+    <linearGradient id="bgGlow" x1="100" y1="50" x2="500" y2="450" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#EBF3FC"/>
+      <stop offset="1" stop-color="#D0E2FB"/>
+    </linearGradient>
+    <linearGradient id="cardGrad1" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#1456A0"/>
+      <stop offset="1" stop-color="#2475D5"/>
+    </linearGradient>
+    <filter id="shadowLg" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="16" stdDeviation="20" flood-color="#1456A0" flood-opacity="0.12"/>
+    </filter>
+    <filter id="shadowSm" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#1456A0" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <!-- Background Soft Blob -->
+  <rect x="40" y="30" width="520" height="440" rx="36" fill="url(#bgGlow)"/>
+
+  <!-- Code/LMS Window Card -->
+  <g filter="url(#shadowLg)">
+    <rect x="90" y="70" width="420" height="310" rx="20" fill="#FFFFFF"/>
+    <!-- Window Bar -->
+    <rect x="90" y="70" width="420" height="42" rx="20" fill="#F4F8FD"/>
+    <circle cx="116" cy="91" r="6" fill="#F87171"/>
+    <circle cx="134" cy="91" r="6" fill="#FBBF24"/>
+    <circle cx="152" cy="91" r="6" fill="#34D399"/>
+    <!-- LMS Breadcrumb inside window -->
+    <rect x="180" y="83" width="160" height="16" rx="8" fill="#E2E8F0"/>
+
+    <!-- Course Video Screen Simulation -->
+    <rect x="115" y="130" width="220" height="130" rx="12" fill="url(#cardGrad1)"/>
+    <!-- Play button -->
+    <circle cx="225" cy="195" r="22" fill="#FFFFFF" fill-opacity="0.95"/>
+    <polygon points="220,185 235,195 220,205" fill="#1456A0"/>
+    
+    <!-- Code Editor Right Columns -->
+    <rect x="355" y="130" width="130" height="14" rx="4" fill="#E2E8F0"/>
+    <rect x="355" y="152" width="105" height="10" rx="3" fill="#93C5FD"/>
+    <rect x="355" y="170" width="120" height="10" rx="3" fill="#CBD5E1"/>
+    <rect x="355" y="188" width="90" height="10" rx="3" fill="#60A5FA"/>
+    <rect x="355" y="206" width="115" height="10" rx="3" fill="#CBD5E1"/>
+    <rect x="355" y="224" width="75" height="10" rx="3" fill="#93C5FD"/>
+    <rect x="355" y="244" width="110" height="16" rx="6" fill="#2475D5" fill-opacity="0.2"/>
+
+    <!-- Progress Tracker Bar -->
+    <rect x="115" y="280" width="370" height="14" rx="7" fill="#F1F5F9"/>
+    <rect x="115" y="280" width="270" height="14" rx="7" fill="#2475D5"/>
+    <rect x="115" y="310" width="140" height="12" rx="4" fill="#94A3B8"/>
+    <rect x="425" y="310" width="60" height="12" rx="4" fill="#1456A0"/>
+  </g>
+
+  <!-- Floating Badge 1: 15K+ Active Learners -->
+  <g filter="url(#shadowSm)">
+    <rect x="50" y="280" width="190" height="74" rx="16" fill="#FFFFFF"/>
+    <circle cx="85" cy="317" r="20" fill="#EBF3FC"/>
+    <path d="M78 322C78 316.5 81 314 85 314C89 314 92 316.5 92 322" stroke="#1456A0" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="85" cy="310" r="4.5" fill="#1456A0"/>
+    <text x="114" y="312" font-family="'Inter', sans-serif" font-size="14" font-weight="700" fill="#1456A0">15,000+</text>
+    <text x="114" y="328" font-family="'Inter', sans-serif" font-size="10.5" font-weight="500" fill="#64748B">Active Learners</text>
+  </g>
+
+  <!-- Floating Badge 2: 4.9/5 Rating -->
+  <g filter="url(#shadowSm)">
+    <rect x="370" y="60" width="180" height="70" rx="16" fill="#FFFFFF"/>
+    <circle cx="402" cy="95" r="18" fill="#FEF3C7"/>
+    <path d="M402 87L404.5 92.5L410.5 93L406 97L407.5 103L402 99.8L396.5 103L398 97L393.5 93L399.5 92.5Z" fill="#F59E0B"/>
+    <text x="430" y="90" font-family="'Inter', sans-serif" font-size="14" font-weight="700" fill="#1D2939">4.9 / 5.0</text>
+    <text x="430" y="106" font-family="'Inter', sans-serif" font-size="10.5" font-weight="500" fill="#64748B">Top Rated LMS</text>
+  </g>
+
+  <!-- Floating Badge 3: Verified Certificate -->
+  <g filter="url(#shadowSm)">
+    <rect x="360" y="360" width="200" height="74" rx="16" fill="#FFFFFF"/>
+    <circle cx="395" cy="397" r="18" fill="#DCFCE7"/>
+    <path d="M388 397L393 402L402 391" stroke="#16A34A" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="422" y="392" font-family="'Inter', sans-serif" font-size="13.5" font-weight="700" fill="#1456A0">Verified Certificate</text>
+    <text x="422" y="408" font-family="'Inter', sans-serif" font-size="10" font-weight="500" fill="#64748B">Employer Accredited</text>
+  </g>
+</svg>
+

@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /admin/*
+Disallow: /legacy-dashboard
+
+Sitemap: http://localhost:8000/sitemap.xml
