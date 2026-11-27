@@ -41,7 +41,12 @@
 
     // Spatial Zones for Smooth Natural Left -> Center -> Right Transitions (in pixels)
     const CENTER_RADIUS = 46;     // Head center radius for direct forward gaze (centre.webp)
-    const INWARD_RADIUS = 260;    // Gaze transition zone: smoothly steers direction into center
+    const INWARD_RADIUS = 260;    // Gaze transition zone (vertical / diagonal only)
+    // Option B: dedicated horizontal strip (no UP frames)
+    const HORIZONTAL_DOMINANCE = 0.55; // |dx| >= |dy| * this → use horizontal strip
+    const SIDE_FULL_PX = 150;          // |dx| for full left / full right
+    const H_STRIP_COUNT = 13;          // h_00 … h_12
+    const H_STRIP_CENTER = 6;          // h_06 = centre
 
     // Sprite Sheet state
     let spriteSheet = new Image();
@@ -52,6 +57,14 @@
     const frameCache = new Array(TOTAL_FRAMES + 1);
     let framesLoadedCount = 0;
     const framesDir = stage.getAttribute('data-frames-dir') || '/assets/images/gaze/frames';
+
+    // Horizontal-only strip (centre ↔ left / centre ↔ right)
+    const horizontalDir = stage.getAttribute('data-horizontal-dir') || '/assets/images/gaze/horizontal';
+    const horizontalCache = new Array(H_STRIP_COUNT);
+    let horizontalLoaded = 0;
+    let sideAmount = 0;       // -1 left … 0 centre … +1 right
+    let targetSideAmount = 0;
+    let currentHFrame = H_STRIP_CENTER;
 
     // Key poses fallback map (100% Authentic Characters, Zero Mismatched AI Intermediates)
     const defaultFrames = {
@@ -208,6 +221,66 @@
         }
     }
 
+    // Preload Option B horizontal strip (h_00.webp … h_12.webp)
+    for (let i = 0; i < H_STRIP_COUNT; i++) {
+        const img = new Image();
+        img.src = `${horizontalDir}/h_${String(i).padStart(2, '0')}.webp`;
+        const commit = () => {
+            horizontalCache[i] = img;
+            horizontalLoaded++;
+        };
+        if (typeof img.decode === 'function') {
+            img.decode().then(commit).catch(commit);
+        } else {
+            img.onload = commit;
+        }
+    }
+
+    function isHorizontalDominant(dx, dy) {
+        const absDx = Math.abs(dx);
+        const absDy = Math.abs(dy);
+        return absDx >= 12 && absDx >= absDy * HORIZONTAL_DOMINANCE;
+    }
+
+    function sideAmountToHFrame(amount) {
+        // -1 → 0 (full left), 0 → 6 (centre), +1 → 12 (full right)
+        const t = (Math.max(-1, Math.min(1, amount)) + 1) * 0.5; // 0..1
+        return t * (H_STRIP_COUNT - 1);
+    }
+
+    function drawHorizontalFrame(frameIndex) {
+        if (!ctx || !canvas) return;
+        const idx = Math.max(0, Math.min(H_STRIP_COUNT - 1, Math.round(frameIndex)));
+        const cacheKey = 'hstrip_' + idx;
+        if (cacheKey === lastDrawnKey) return;
+
+        const img = horizontalCache[idx];
+        offCtx.clearRect(0, 0, 500, 500);
+        let drawn = false;
+
+        if (img && img.complete && img.naturalWidth > 0) {
+            offCtx.drawImage(img, 0, 0, 500, 500);
+            drawn = true;
+        } else if (idx === H_STRIP_CENTER && centerFrameImg && centerFrameImg.complete) {
+            offCtx.drawImage(centerFrameImg, 0, 0, 500, 500);
+            drawn = true;
+        } else if (idx < H_STRIP_CENTER && keyPoseImages.left && keyPoseImages.left.complete) {
+            offCtx.drawImage(keyPoseImages.left, 0, 0, 500, 500);
+            drawn = true;
+        } else if (idx > H_STRIP_CENTER && keyPoseImages.right && keyPoseImages.right.complete) {
+            offCtx.drawImage(keyPoseImages.right, 0, 0, 500, 500);
+            drawn = true;
+        }
+
+        if (drawn) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(offCanvas, 0, 0, canvas.width, canvas.height);
+            lastDrawnKey = cacheKey;
+            hidePosterFallback();
+            currentPoseKey = idx === H_STRIP_CENTER ? 'centre' : 'horizontal';
+        }
+    }
+
     // Draw single clean, razor-sharp pose onto canvas (Zero Overlays / No Override)
     function drawPose(poseKey, frameIndex) {
         if (!ctx || !canvas) return;
@@ -291,7 +364,7 @@
         }, 3200);
     }
 
-    // Calculate Stage Bounding Box & Center
+    // Calculate Stage Bounding Box & Center (eye pivot)
     function getHeadCenter() {
         if (stage) {
             const rect = stage.getBoundingClientRect();
@@ -299,14 +372,14 @@
                 stageRect = rect;
                 return {
                     x: rect.left + rect.width * 0.50,
-                    y: rect.top + rect.height * 0.42
+                    y: rect.top + rect.height * 0.30
                 };
             }
         }
         if (stageRect && stageRect.width > 0) {
             return {
                 x: stageRect.left + stageRect.width * 0.50,
-                y: stageRect.top + stageRect.height * 0.42
+                y: stageRect.top + stageRect.height * 0.30
             };
         }
         return {
@@ -379,42 +452,65 @@
             const stayInCenter = currentPoseKey === 'centre' && dist < CENTER_RADIUS && (isIdle || !isMouseActive);
 
             if (shouldSettleCenter || stayInCenter) {
-                currentPoseKey = 'centre';
-                drawPose('centre');
-            }
-            // Continuous Directional Zone: Smooth fluid trajectory across entire screen (No center interrupts)
-            else {
-                // Progressive Upper Gaze Trajectory Steering:
-                // Smoothly steer through the cheerful upper arc (Up-Left <-> Up <-> Up-Right)
-                // so the head turns directly from left to right and right to left without dipping down
-                let effectiveDy = dy;
-                if (dist < INWARD_RADIUS) {
-                    const inwardT = 1.0 - dist / INWARD_RADIUS;
-                    const clampedT = Math.max(0, Math.min(1, inwardT));
-                    // Smoothstep curve for seamless acceleration & deceleration
-                    const smoothT = clampedT * clampedT * (3 - 2 * clampedT);
-                    effectiveDy = dy - smoothT * 70;
+                targetSideAmount = 0;
+                sideAmount += (0 - sideAmount) * 0.28;
+                const settleH = sideAmountToHFrame(sideAmount);
+                currentHFrame += (settleH - currentHFrame) * 0.28;
+                if (Math.abs(sideAmount) < 0.03) {
+                    sideAmount = 0;
+                    currentHFrame = H_STRIP_CENTER;
+                    currentPoseKey = 'centre';
+                    drawPose('centre');
+                } else {
+                    drawHorizontalFrame(currentHFrame);
                 }
+            }
+            // Option B: horizontal strip h_00…h_12 — smooth left↔right, never UP
+            else if (isHorizontalDominant(dx, dy) || (Math.abs(sideAmount) > 0.12 && Math.abs(dx) >= Math.abs(dy) * 0.5)) {
+                targetSideAmount = Math.max(-1, Math.min(1, dx / SIDE_FULL_PX));
+                const crossing = Math.abs(targetSideAmount - sideAmount) > 0.85;
+                sideAmount += (targetSideAmount - sideAmount) * (crossing ? 0.36 : 0.24);
 
-                let theta = Math.atan2(effectiveDy, dx);
+                const targetH = sideAmountToHFrame(sideAmount);
+                currentHFrame += (targetH - currentHFrame) * (crossing ? 0.36 : 0.24);
+
+                // Keep 360° index aligned for vertical handoff
+                if (sideAmount < -0.05) currentFrame = 0;
+                else if (sideAmount > 0.05) currentFrame = 84;
+
+                drawHorizontalFrame(currentHFrame);
+            }
+            // Vertical / diagonal: existing 360° strip (up / down / corners)
+            else {
+                targetSideAmount = 0;
+                sideAmount += (0 - sideAmount) * 0.3;
+                currentHFrame += (H_STRIP_CENTER - currentHFrame) * 0.3;
+
+                let theta = Math.atan2(dy, dx);
                 if (theta < 0) theta += Math.PI * 2;
 
                 targetFrame = continuousAngleToFrame(theta);
 
-                // If transitioning directly from center, start currentFrame at targetFrame
-                // to prevent any sweeping spin from frame 0 (left)
-                if (currentPoseKey === 'centre') {
+                if (currentPoseKey === 'centre' || currentPoseKey === 'horizontal') {
                     currentFrame = targetFrame;
                 }
 
                 currentPoseKey = 'directional';
 
-                // Circular shortest-path subframe interpolation modulo TOTAL_FRAMES (143)
                 let frameDiff = targetFrame - currentFrame;
                 while (frameDiff > TOTAL_FRAMES / 2) frameDiff -= TOTAL_FRAMES;
                 while (frameDiff < -TOTAL_FRAMES / 2) frameDiff += TOTAL_FRAMES;
 
-                // Smooth frame interpolation (0.18 gives fluid 60fps/120fps response)
+                // Avoid UP sweep when leaving horizontal track
+                if (Math.abs(frameDiff) > 50) {
+                    const mid =
+                        ((currentFrame + frameDiff * 0.5) % TOTAL_FRAMES + TOTAL_FRAMES) % TOTAL_FRAMES;
+                    if (mid > 95 && mid < 130) {
+                        currentFrame = targetFrame;
+                        frameDiff = 0;
+                    }
+                }
+
                 currentFrame += frameDiff * 0.18;
                 while (currentFrame < 0) currentFrame += TOTAL_FRAMES;
                 while (currentFrame >= TOTAL_FRAMES) currentFrame -= TOTAL_FRAMES;
@@ -525,16 +621,18 @@
             drawPose('midRight');
         } else if (direction === 'left') {
             hasUserMovedMouse = true;
-            currentPoseKey = 'directional';
-            targetFrame = 142.99;
-            currentFrame = 142.99;
-            drawPose('directional', 142.99);
+            sideAmount = -1;
+            targetSideAmount = -1;
+            currentHFrame = 0;
+            currentFrame = 0;
+            drawHorizontalFrame(0);
         } else if (direction === 'right') {
             hasUserMovedMouse = true;
-            currentPoseKey = 'directional';
-            targetFrame = 84.0;
-            currentFrame = 84.0;
-            drawPose('directional', 84.0);
+            sideAmount = 1;
+            targetSideAmount = 1;
+            currentHFrame = H_STRIP_COUNT - 1;
+            currentFrame = 84;
+            drawHorizontalFrame(H_STRIP_COUNT - 1);
         } else if (direction === 'up') {
             hasUserMovedMouse = true;
             currentPoseKey = 'directional';
