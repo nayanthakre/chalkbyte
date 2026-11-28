@@ -40,16 +40,16 @@
     const IDLE_TIMEOUT_MS = 1400; // Returns smoothly to center after 1.4s of cursor inactivity
 
     // Spatial Zones for Smooth Natural Left -> Center -> Right & 360° Transitions
-    const CENTER_RADIUS = 44;         // Head center radius for direct forward gaze (centre.webp)
-    const HEAD_TOP_RATIO = 0.08;      // Top of boy's head/hair in 500x500 stage
-    const HEAD_CHIN_RATIO = 0.56;     // Bottom of boy's chin in 500x500 stage
-    const HEAD_CENTER_Y_RATIO = 0.34; // Vertical middle of face (eyes/nose bridge)
-    const H_BAND_OUTER_SLOPE = 0.12;  // Slight tolerance far left/right when sweeping horizontally
-    const H_STRIP_COUNT = 11;         // h_00 … h_10 (cleaned, ear-wisp-free & torso-aligned)
-    const H_STRIP_CENTER = 5;         // h_05 = centre
-    const MAX_H_FRAMES_PER_SEC = 34;  // Sequential non-skipping horizontal glide speed
+    const CENTER_RADIUS = 40;            // Idle center settle radius
+    const HEAD_TOP_RATIO = 0.08;         // Top of boy's head/hair in 500x500 stage
+    const HEAD_CHIN_RATIO = 0.56;        // Bottom of boy's chin in 500x500 stage
+    const HEAD_CENTER_Y_RATIO = 0.34;    // Vertical middle of face (eyes/nose bridge)
+    const DOWNWARD_PITCH_SCALE = 0.75;   // Softens downward tilt so face stays natural & visible
+    const H_STRIP_COUNT = 17;            // h_00 … h_16 (17 razor-sharp, torso-aligned frames)
+    const H_STRIP_CENTER = 8;            // h_08 = centre
+    const MAX_H_FRAMES_PER_SEC = 56;     // Smooth sequential glide matching circular fluidity
     const MAX_RING_FRAMES_PER_SEC = 240; // Smooth 360° ring angular speed cap
-    const HORIZONTAL_ASSET_VER = '20261128b';
+    const HORIZONTAL_ASSET_VER = '20261128c';
 
     // Sprite Sheet state
     let spriteSheet = new Image();
@@ -184,6 +184,10 @@
     let lastDrawnKey = '';
     let lastLoopTime = performance.now();
     let inHorizontalMode = false;
+    let prevTargetX = 0;
+    let prevTargetY = 0;
+    let smoothVelX = 0;
+    let smoothVelY = 0;
 
     let stageRect = null;
     let isMouseActive = false;
@@ -242,16 +246,39 @@
     }
 
     function getSideFullPx() {
-        return Math.min(340, Math.max(200, window.innerWidth * 0.24));
+        return Math.min(260, Math.max(170, window.innerWidth * 0.18));
     }
 
-    // Horizontal Left <-> Right band spans from top of boy's head down to boy's chin
-    function isInHorizontalHeadBand(targetY, dx, head) {
-        const hyst = inHorizontalMode ? 12 : 0;
-        const sideMargin = Math.min(42, Math.abs(dx) * H_BAND_OUTER_SLOPE);
-        const topBound = head.topY - hyst - sideMargin;
-        const bottomBound = head.chinY + hyst + sideMargin;
-        return targetY >= topBound && targetY <= bottomBound;
+    // Decide whether pointer is performing a horizontal left-right sweep across the chin-to-head-top
+    // band vs. orbiting continuously in a 360° circular path (never freezes between chin & head top).
+    function shouldUseHorizontalStrip(targetY, dx, dy, dist, head) {
+        const insideHeadBand = targetY >= head.topY && targetY <= head.chinY;
+        if (!insideHeadBand) return false;
+
+        const absDx = Math.abs(dx);
+        const absVx = Math.abs(smoothVelX);
+        const absVy = Math.abs(smoothVelY);
+        const speed = Math.hypot(absVx, absVy);
+
+        if (inHorizontalMode) {
+            // Release into 360° ring immediately if moving vertically/orbiting along the left or right side
+            if (absDx > 60 && speed > 22 && absVy > absVx * 1.05) {
+                return false;
+            }
+            return true;
+        }
+
+        // Currently in 360° circular mode: do NOT hijack/freeze an active circular orbit!
+        // Only switch to horizontal strip on a clearly horizontal left-right sweep (|vx| > 2.4 * |vy|).
+        if (speed > 20) {
+            if (absVx > absVy * 2.4) {
+                return true;
+            }
+            return false;
+        }
+
+        // Slow/stationary pointer inside the inner face width uses horizontal left-right
+        return absDx < 65;
     }
 
     function sideAmountToHFrame(amount) {
@@ -481,8 +508,12 @@
         if (!hasUserMovedMouse && !isWaving) {
             currentTargetX = headCenterX;
             currentTargetY = headCenterY;
+            prevTargetX = headCenterX;
+            prevTargetY = headCenterY;
             destTargetX = headCenterX;
             destTargetY = headCenterY;
+            smoothVelX = 0;
+            smoothVelY = 0;
             currentPoseKey = 'centre';
             drawPose('centre');
             requestAnimationFrame(loop);
@@ -501,10 +532,19 @@
         }
 
         // Frame-rate-independent exponential damping on gaze target coordinates
-        const posSpeed = isIdle ? 5.5 : 10.0;
+        const posSpeed = isIdle ? 5.5 : 11.0;
         const posAlpha = 1 - Math.exp(-posSpeed * dt);
         currentTargetX += (destTargetX - currentTargetX) * posAlpha;
         currentTargetY += (destTargetY - currentTargetY) * posAlpha;
+
+        // Track smoothed pointer velocity for gesture-aware circular vs horizontal tracking
+        const instVelX = (currentTargetX - prevTargetX) / dt;
+        const instVelY = (currentTargetY - prevTargetY) / dt;
+        const velAlpha = 1 - Math.exp(-14 * dt);
+        smoothVelX += (instVelX - smoothVelX) * velAlpha;
+        smoothVelY += (instVelY - smoothVelY) * velAlpha;
+        prevTargetX = currentTargetX;
+        prevTargetY = currentTargetY;
 
         const dx = currentTargetX - headCenterX;
         const dy = currentTargetY - headCenterY;
@@ -533,30 +573,32 @@
                     drawHorizontalFrame(currentHFrame);
                 }
             }
-            // Dedicated horizontal strip (h_00…h_10): anywhere from boy's head top to boy's chin
-            else if (isInHorizontalHeadBand(currentTargetY, dx, center)) {
+            // Dedicated horizontal strip (h_00…h_16): left <-> right sweeps across full chin-to-head-top band
+            else if (shouldUseHorizontalStrip(currentTargetY, dx, dy, dist, center)) {
                 inHorizontalMode = true;
                 const sideFull = getSideFullPx();
                 targetSideAmount = Math.max(-1, Math.min(1, dx / sideFull));
-                const hAlpha = 1 - Math.exp(-12 * dt);
+                const hAlpha = 1 - Math.exp(-15 * dt);
                 sideAmount += (targetSideAmount - sideAmount) * hAlpha;
 
                 const targetH = sideAmountToHFrame(sideAmount);
-                const desiredDelta = (targetH - currentHFrame) * (1 - Math.exp(-18 * dt));
+                const desiredDelta = (targetH - currentHFrame) * (1 - Math.exp(-20 * dt));
                 const maxStep = MAX_H_FRAMES_PER_SEC * dt;
                 currentHFrame += Math.max(-maxStep, Math.min(maxStep, desiredDelta));
 
-                // Keep 360° index synced to Left (0) / Right (84) for seamless exit above head / below chin
+                // Keep 360° index synced to Left (0) / Right (84) for seamless exit into circular rotation
                 if (sideAmount < 0) currentFrame = 0;
                 else if (sideAmount > 0) currentFrame = 84;
 
                 drawHorizontalFrame(currentHFrame);
             }
-            // 360° circular track (above head or below chin): continuous shortest-path interpolation
+            // Continuous 360° circular track (never freezes between chin and head top)
             else {
                 inHorizontalMode = false;
 
-                let theta = Math.atan2(dy, dx);
+                // Gently soften downward pitch so head does not tilt too far down while keeping full 360° continuity
+                const effectiveDy = dy > 0 ? dy * DOWNWARD_PITCH_SCALE : dy;
+                let theta = Math.atan2(effectiveDy, dx);
                 if (theta < 0) theta += Math.PI * 2;
 
                 // Keep horizontal strip synced to current left/right side so re-entering horizontal NEVER flickers to centre
@@ -568,7 +610,7 @@
 
                 if (currentPoseKey === 'centre') {
                     currentFrame = targetFrame;
-                } else if (currentPoseKey === 'horizontal' && Math.abs(dx) < CENTER_RADIUS) {
+                } else if (currentPoseKey === 'horizontal' && Math.abs(dx) < 24) {
                     currentFrame = targetFrame;
                 }
 
@@ -578,7 +620,7 @@
                 while (frameDiff > TOTAL_FRAMES / 2) frameDiff -= TOTAL_FRAMES;
                 while (frameDiff < -TOTAL_FRAMES / 2) frameDiff += TOTAL_FRAMES;
 
-                const frameAlpha = 1 - Math.exp(-14 * dt);
+                const frameAlpha = 1 - Math.exp(-15 * dt);
                 const maxRingStep = MAX_RING_FRAMES_PER_SEC * dt;
                 const step = Math.max(-maxRingStep, Math.min(maxRingStep, frameDiff * frameAlpha));
                 currentFrame += step;
@@ -729,6 +771,8 @@
     const initCenter = getHeadCenter();
     currentTargetX = initCenter.x;
     currentTargetY = initCenter.y;
+    prevTargetX = initCenter.x;
+    prevTargetY = initCenter.y;
     destTargetX = initCenter.x;
     destTargetY = initCenter.y;
 
