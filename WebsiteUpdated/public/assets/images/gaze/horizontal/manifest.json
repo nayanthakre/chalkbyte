@@ -1,6 +1,6 @@
 {
-  "count": 13,
-  "centerIndex": 6,
+  "count": 11,
+  "centerIndex": 5,
   "pattern": "h_XX.webp",
-  "note": "Horizontal-only strip: index 0=left, 6=centre, 12=right. No UP poses."
+  "note": "Cleaned & torso-aligned horizontal strip (left <-> centre <-> right)."
 }
