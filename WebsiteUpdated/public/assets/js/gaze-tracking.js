@@ -46,11 +46,11 @@
     const HEAD_CENTER_Y_RATIO = 0.34;    // Vertical middle of face (eyes/nose bridge)
     const INNER_FACE_HALF_W = 115;       // Keep horizontal lock across inner face width (no accidental down drop)
     const DOWNWARD_PITCH_SCALE = 0.75;   // Softens downward tilt so face stays natural & visible
-    const H_STRIP_COUNT = 15;            // h_00 … h_14 (15 symmetric full-hair true 3D head-turn frames)
-    const H_STRIP_CENTER = 7;            // h_07 = centre
-    const H_ARC_POSITIONS = [-1, -0.8163, -0.7755, -0.5, -0.4184, -0.1939, -0.1224, 0, 0.0496, 0.2893, 0.3719, 0.4628, 0.6694, 0.7521, 1];
+    const H_STRIP_COUNT = 11;            // h_00 … h_10 (11 symmetric reference-matched hair & hoodie frames)
+    const H_STRIP_CENTER = 5;            // h_05 = centre
+    const H_ARC_POSITIONS = [-1, -0.8295, -0.6364, -0.3409, -0.0795, 0, 0.0941, 0.3882, 0.5882, 0.8471, 1];
     const HORIZONTAL_SPRING_OMEGA = 28;  // Critically-damped spring frequency (silky ease-in/out, ~140ms)
-    const HORIZONTAL_ASSET_VER = '20261128f';
+    const HORIZONTAL_ASSET_VER = '20261128i';
 
     // Sprite Sheet state
     let spriteSheet = new Image();
@@ -287,7 +287,7 @@
         return absDx <= INNER_FACE_HALF_W;
     }
 
-    // Arc-length mapped lookup: produces 100% uniform visual head-turn speed across all 15 frames
+    // Arc-length mapped lookup: produces 100% uniform visual head-turn speed across all 11 frames
     function sideAmountToHFrame(amount) {
         const a = Math.max(-1, Math.min(1, amount));
         for (let i = 0; i < H_ARC_POSITIONS.length - 1; i++) {
@@ -334,48 +334,28 @@
         return true;
     }
 
-    // Motion-aware horizontal render: razor-sharp single frames at rest/slow speeds,
-    // silky sub-frame smoothing during active sweeps (eliminates step feel with zero resting ghosting)
-    function drawHorizontalFrame(frameIndex, hSpeed = 0) {
+    // Crisp single-frame horizontal render: 100% sharp at all speeds with zero double-eye ghosting
+    function drawHorizontalFrame(frameIndex) {
         if (!ctx || !canvas) return;
         const clamped = Math.max(0, Math.min(H_STRIP_COUNT - 1, frameIndex));
-        const absSpeed = Math.abs(hSpeed);
-        const motionBlend = absSpeed > 5 ? Math.min(1, (absSpeed - 5) / 14) : 0;
-
-        let idxA, idxB, frac, cacheKey;
-        if (motionBlend > 0.05) {
-            idxA = Math.floor(clamped);
-            idxB = Math.min(H_STRIP_COUNT - 1, idxA + 1);
-            const rawFrac = clamped - idxA;
-            // Attenuate blend when speed is moderate so eyes stay crisp while motion glides
-            frac = rawFrac <= 0.5
-                ? rawFrac * motionBlend
-                : 1 - (1 - rawFrac) * motionBlend;
-            cacheKey = 'hstrip_b_' + idxA + '_' + Math.round(frac * 16);
-        } else {
-            idxA = Math.round(clamped);
-            idxB = idxA;
-            frac = 0;
-            cacheKey = 'hstrip_' + idxA;
-        }
+        const idx = Math.round(clamped);
+        const cacheKey = 'hstrip_' + idx;
         if (cacheKey === lastDrawnKey) return;
 
         offCtx.clearRect(0, 0, 500, 500);
         offCtx.globalAlpha = 1;
         let drawn = false;
 
-        if (idxA !== idxB && isReadyImage(horizontalCache[idxA]) && isReadyImage(horizontalCache[idxB])) {
-            drawn = drawBlendedPair(horizontalCache[idxA], horizontalCache[idxB], frac);
-        } else if (isReadyImage(horizontalCache[idxA])) {
-            offCtx.drawImage(horizontalCache[idxA], 0, 0, 500, 500);
+        if (isReadyImage(horizontalCache[idx])) {
+            offCtx.drawImage(horizontalCache[idx], 0, 0, 500, 500);
             drawn = true;
-        } else if (idxA === H_STRIP_CENTER && isReadyImage(centerFrameImg)) {
+        } else if (idx === H_STRIP_CENTER && isReadyImage(centerFrameImg)) {
             offCtx.drawImage(centerFrameImg, 0, 0, 500, 500);
             drawn = true;
-        } else if (idxA < H_STRIP_CENTER && isReadyImage(keyPoseImages.left)) {
+        } else if (idx < H_STRIP_CENTER && isReadyImage(keyPoseImages.left)) {
             offCtx.drawImage(keyPoseImages.left, 0, 0, 500, 500);
             drawn = true;
-        } else if (idxA > H_STRIP_CENTER && isReadyImage(keyPoseImages.right)) {
+        } else if (idx > H_STRIP_CENTER && isReadyImage(keyPoseImages.right)) {
             offCtx.drawImage(keyPoseImages.right, 0, 0, 500, 500);
             drawn = true;
         }

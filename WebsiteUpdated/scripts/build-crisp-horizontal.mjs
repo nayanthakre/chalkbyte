@@ -1,7 +1,7 @@
 /**
- * Build a 17-frame razor-sharp, torso-aligned, zero-halo horizontal gaze strip
- * (h_00.webp .. h_16.webp, centre = h_08.webp) combining existing cleaned frames
- * and newly generated crisp intermediate poses on pure #FFFFFF white backgrounds.
+ * Build an 11-frame razor-sharp, torso-aligned, zero-halo horizontal gaze strip
+ * (h_00.webp .. h_10.webp, centre = h_05.webp) anchored to the reference poses
+ * with matching fluffy chestnut hair and 100% locked royal-blue hoodie/torso pixels.
  */
 import sharp from 'sharp';
 import fs from 'fs';
@@ -220,21 +220,178 @@ function shiftAndLockBottom(data, dx, dy, refData) {
   return out;
 }
 
-async function processSource(entry, refRaw) {
-  const rawBuf = fs.readFileSync(entry.src);
-  let pipeline = sharp(rawBuf).resize(SIZE, SIZE, { fit: 'cover', kernel: 'lanczos3' });
-  if (entry.sharpen) {
-    pipeline = pipeline.sharpen({ sigma: 0.9, m1: 0.7, m2: 1.4 });
+function defringeWhiteEdges(data, w, h) {
+  const n = w * h;
+  for (let pass = 0; pass < 2; pass++) {
+    const alphaCopy = new Uint8Array(n);
+    for (let i = 0; i < n; i++) alphaCopy[i] = data[i * 4 + 3];
+
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const i = y * w + x;
+        if (alphaCopy[i] === 0) continue;
+
+        let touchesClear = false;
+        let fgR = 0, fgG = 0, fgB = 0, fgCnt = 0;
+        for (let oy = -1; oy <= 1; oy++) {
+          for (let ox = -1; ox <= 1; ox++) {
+            if (ox === 0 && oy === 0) continue;
+            const nb = (y + oy) * w + (x + ox);
+            if (alphaCopy[nb] === 0) {
+              touchesClear = true;
+            } else if (alphaCopy[nb] === 255) {
+              const no = nb * 4;
+              if (Math.min(data[no], data[no + 1], data[no + 2]) < 200) {
+                fgR += data[no]; fgG += data[no + 1]; fgB += data[no + 2]; fgCnt++;
+              }
+            }
+          }
+        }
+        if (!touchesClear) continue;
+
+        const o = i * 4;
+        const r = data[o], g = data[o + 1], b = data[o + 2];
+        const lum = 0.3 * r + 0.59 * g + 0.11 * b;
+        const sat = Math.max(r, g, b) - Math.min(r, g, b);
+        if (lum > 145 && sat < 45) {
+          const estAlpha = Math.max(0, Math.min(1, (245 - lum) / 100));
+          data[o + 3] = Math.round(data[o + 3] * estAlpha);
+          if (fgCnt > 0 && data[o + 3] > 0) {
+            data[o] = Math.round(fgR / fgCnt);
+            data[o + 1] = Math.round(fgG / fgCnt);
+            data[o + 2] = Math.round(fgB / fgCnt);
+          } else if (data[o + 3] === 0) {
+            data[o] = 0; data[o + 1] = 0; data[o + 2] = 0;
+          }
+        }
+      }
+    }
   }
-  const { data } = await pipeline.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+}
+
+function matchHairColorRGB(data, w, targetRGB) {
+  let sR = 0, sG = 0, sB = 0, cnt = 0;
+  for (let y = 0; y < 150; y++) {
+    for (let x = 0; x < w; x++) {
+      const o = (y * w + x) * 4;
+      if (data[o + 3] > 220) {
+        sR += data[o]; sG += data[o + 1]; sB += data[o + 2]; cnt++;
+      }
+    }
+  }
+  if (!cnt) return;
+  const gR = Math.max(0.86, Math.min(1.16, targetRGB[0] / (sR / cnt)));
+  const gG = Math.max(0.86, Math.min(1.16, targetRGB[1] / (sG / cnt)));
+  const gB = Math.max(0.86, Math.min(1.16, targetRGB[2] / (sB / cnt)));
+
+  for (let y = 0; y < 275; y++) {
+    for (let x = 0; x < w; x++) {
+      if (y > 230 && x >= 205 && x <= 295) continue; // Never tint chin/neck shadow skin
+      const o = (y * w + x) * 4;
+      if (data[o + 3] === 0) continue;
+      const r = data[o], g = data[o + 1], b = data[o + 2];
+      if (r < 165 && b <= r + 5) {
+        const isHair = y < 145 || (r < 125 && g < 90 && b < 75);
+        if (isHair) {
+          data[o] = Math.min(255, Math.round(r * gR));
+          data[o + 1] = Math.min(255, Math.round(g * gG));
+          data[o + 2] = Math.min(255, Math.round(b * gB));
+        }
+      }
+    }
+  }
+}
+
+function lockOriginalTorsoAndHoodie(aligned, refTorso) {
+  // 1. Measure exact upper-hoodie blue in refTorso vs aligned (y = 258..322) and color-match ONLY blue hood pixels
+  let rR = 0, rG = 0, rB = 0, rN = 0;
+  let bR = 0, bG = 0, bB = 0, bN = 0;
+  for (let y = 258; y < 322; y++) {
+    for (let x = 120; x < 380; x++) {
+      const o = (y * SIZE + x) * 4;
+      if (refTorso[o + 3] > 220 && refTorso[o + 2] > 125 && refTorso[o + 2] > refTorso[o] * 1.8) {
+        rR += refTorso[o]; rG += refTorso[o + 1]; rB += refTorso[o + 2]; rN++;
+      }
+      if (aligned[o + 3] > 220 && aligned[o + 2] > 125 && aligned[o + 2] > aligned[o] * 1.8) {
+        bR += aligned[o]; bG += aligned[o + 1]; bB += aligned[o + 2]; bN++;
+      }
+    }
+  }
+  if (rN > 50 && bN > 50) {
+    const kR = Math.max(0.75, Math.min(1.25, (rR / rN) / Math.max(1, bR / bN)));
+    const kG = Math.max(0.82, Math.min(1.22, (rG / rN) / Math.max(1, bG / bN)));
+    const kB = Math.max(0.85, Math.min(1.20, (rB / rN) / Math.max(1, bB / bN)));
+    for (let y = 248; y < 332; y++) {
+      for (let x = 100; x < 400; x++) {
+        const o = (y * SIZE + x) * 4;
+        if (aligned[o + 3] > 30 && aligned[o + 2] > 95 && aligned[o + 2] > aligned[o] * 1.65) {
+          aligned[o] = Math.min(255, Math.round(aligned[o] * kR));
+          aligned[o + 1] = Math.min(255, Math.round(aligned[o + 1] * kG));
+          aligned[o + 2] = Math.min(255, Math.round(aligned[o + 2] * kB));
+        }
+      }
+    }
+  }
+
+  // 2. Lock exact original torso/hoodie/backpack/drawstrings strictly BELOW the neck & white t-shirt collar
+  // Neck skin ends by y=302 and white t-shirt collar ends by y=308; feather cleanly over y=312..326 (100% hoodie/straps)
+  for (let y = 312; y < SIZE; y++) {
+    const baseBlend = y >= 326 ? 1.0 : (y - 312) / 14;
+    for (let x = 0; x < SIZE; x++) {
+      const o = (y * SIZE + x) * 4;
+      if (baseBlend >= 0.999) {
+        aligned[o] = refTorso[o];
+        aligned[o + 1] = refTorso[o + 1];
+        aligned[o + 2] = refTorso[o + 2];
+        aligned[o + 3] = refTorso[o + 3];
+      } else {
+        const inv = 1 - baseBlend;
+        aligned[o] = Math.round(aligned[o] * inv + refTorso[o] * baseBlend);
+        aligned[o + 1] = Math.round(aligned[o + 1] * inv + refTorso[o + 1] * baseBlend);
+        aligned[o + 2] = Math.round(aligned[o + 2] * inv + refTorso[o + 2] * baseBlend);
+        aligned[o + 3] = Math.round(aligned[o + 3] * inv + refTorso[o + 3] * baseBlend);
+      }
+    }
+  }
+}
+
+function measureHeadTopY(data, w) {
+  for (let y = 0; y < 200; y++) {
+    for (let x = 100; x < 400; x++) {
+      if (data[(y * w + x) * 4 + 3] > 128) return y;
+    }
+  }
+  return 36;
+}
+
+async function processSource(entry, refRaw, refTorso, targetHoodieRGB) {
+  const rawBuf = fs.readFileSync(entry.src);
+  const { data } = await sharp(rawBuf)
+    .resize(SIZE, SIZE, { fit: 'cover', kernel: 'lanczos3' })
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
 
   if (entry.whiteBg) {
     removeWhiteBackground(data, SIZE, SIZE);
   }
+  defringeWhiteEdges(data, SIZE, SIZE);
   removeSmallIslands(data, SIZE, SIZE);
 
-  const shift = findBestTorsoShift(data, refRaw);
+  if (entry.targetHairRGB) {
+    matchHairColorRGB(data, SIZE, entry.targetHairRGB);
+  }
+
+  const shift = entry.exactRef ? { dx: 0, dy: 0 } : findBestTorsoShift(data, refRaw);
+  if (!entry.exactRef) {
+    const topAfter = measureHeadTopY(data, SIZE) + shift.dy;
+    if (topAfter < 30) shift.dy += (32 - topAfter);
+  }
   const aligned = shiftAndLockBottom(data, shift.dx, shift.dy, refRaw);
+
+  if (!entry.isCentreRef) {
+    lockOriginalTorsoAndHoodie(aligned, refTorso);
+  }
 
   const webp = await sharp(aligned, {
     raw: { width: SIZE, height: SIZE, channels: 4 }
@@ -253,30 +410,45 @@ async function main() {
     process.exit(1);
   }
 
-  const refRaw = await sharp(fs.readFileSync(path.join(gazeDir, 'centre.webp')))
+  const uploadDir = path.join(artDir, '.user_uploaded');
+  const refCentrePath = path.join(uploadDir, 'media_1795869512142_2674bb2b.webp');
+  const refLeftPath   = path.join(uploadDir, 'media_1795869517370_8f15bbda.png');
+  const refRightPath  = path.join(uploadDir, 'media_1795869522218_39020e9f.png');
+
+  const refRaw = await sharp(fs.readFileSync(refCentrePath))
     .resize(SIZE, SIZE, { fit: 'cover' })
     .ensureAlpha()
     .raw()
     .toBuffer();
+  const refTorso = Buffer.from(refRaw);
+  defringeWhiteEdges(refTorso, SIZE, SIZE);
+  const targetHoodieRGB = [14, 91, 197];
 
-  // 15-frame symmetric, full-hair, true 3D head-rotation horizontal sequence
-  // (7 left + 1 centre + 7 right — zero creepy side-eye, zero bald ear patches)
+  // Smooth hair RGB interpolation across user's 3 uploaded references:
+  // left=(76,45,30), centre=(80,51,38), right=(64,38,25)
+  const lerpRGB = (a, b, t) => [
+    Math.round(a[0] + (b[0] - a[0]) * t),
+    Math.round(a[1] + (b[1] - a[1]) * t),
+    Math.round(a[2] + (b[2] - a[2]) * t)
+  ];
+  const leftHair = [76, 45, 30];
+  const centreHair = [78, 48, 34];
+  const rightHair = [66, 40, 27];
+
+  // 11-frame symmetric sequence anchored directly to the user's 3 uploaded references
+  // with identical fluffy wavy hair style & 100% locked original hoodie/torso color
   const sequence = [
-    { src: path.join(baseDir, 'h_00.webp'), whiteBg: false, sharpen: true,  label: 'L7 full-left' },
-    { src: path.join(artDir,  'h_01_80pct_left_v3_1795862497391.jpg'), whiteBg: true, sharpen: false, label: 'L6 near-full-left' },
-    { src: path.join(artDir,  'gaze_h_70_left_final_1795862978719.jpg'), whiteBg: true, sharpen: false, label: 'L5 strong-left' },
-    { src: path.join(artDir,  'left_mid_v3_1795858603722.jpg'), whiteBg: true, sharpen: false, label: 'L4 mid-far-left' },
-    { src: path.join(baseDir, 'h_03.webp'), whiteBg: false, sharpen: false, label: 'L3 medium-left' },
-    { src: path.join(artDir,  'gaze_h_30_left_v3_1795862938492.jpg'), whiteBg: true, sharpen: false, label: 'L2 quarter-left' },
-    { src: path.join(artDir,  'boy_head_left_20deg_v3_1795860508383.jpg'), whiteBg: true, sharpen: false, label: 'L1 slight-left' },
-    { src: path.join(gazeDir, 'centre.webp'), whiteBg: false, sharpen: false, label: 'C0 centre' },
-    { src: path.join(artDir,  'h_boy_right_20deg_v3_1795860506122.jpg'), whiteBg: true, sharpen: false, label: 'R1 slight-right' },
-    { src: path.join(artDir,  'boy_right_turn_mirror_h04_1795860525798.jpg'), whiteBg: true, sharpen: false, label: 'R2 quarter-right' },
-    { src: path.join(artDir,  'h_06_07_midpoint_30pct_right_v2_1795862925142.jpg'), whiteBg: true, sharpen: false, label: 'R3 medium-right' },
-    { src: path.join(artDir,  'gaze_h_mid_07_08_1795862904509.jpg'), whiteBg: true, sharpen: false, label: 'R4 mid-far-right' },
-    { src: path.join(artDir,  'h_boy_right_20deg_v2_1795860484288.jpg'), whiteBg: true, sharpen: false, label: 'R5 strong-right' },
-    { src: path.join(artDir,  'h_09_halfway_80pct_v3_1795862496277.jpg'), whiteBg: true, sharpen: false, label: 'R6 near-full-right' },
-    { src: path.join(baseDir, 'h_10.webp'), whiteBg: false, sharpen: true,  label: 'R7 full-right' }
+    { src: refLeftPath,  whiteBg: false, exactRef: true,  isCentreRef: false, targetHairRGB: leftHair, label: 'L5 full-left (ref)' },
+    { src: path.join(artDir, 'boy_75pct_left_turn_v3_1795869749512.jpg'),         whiteBg: true, exactRef: false, isCentreRef: false, targetHairRGB: lerpRGB(leftHair, centreHair, 0.2),  label: 'L4 80%-left' },
+    { src: path.join(artDir, 'boy_half_left_50pct_v3_1795869717409.jpg'),         whiteBg: true, exactRef: false, isCentreRef: false, targetHairRGB: lerpRGB(leftHair, centreHair, 0.42), label: 'L3 60%-left' },
+    { src: path.join(artDir, 'left_mid_v3_1795858603722.jpg'),                    whiteBg: true, exactRef: false, isCentreRef: false, targetHairRGB: lerpRGB(leftHair, centreHair, 0.65), label: 'L2 40%-left' },
+    { src: path.join(artDir, 'boy_half_left_50pct_v2_1795869689515.jpg'),         whiteBg: true, exactRef: false, isCentreRef: false, targetHairRGB: lerpRGB(leftHair, centreHair, 0.85), label: 'L1 22%-left' },
+    { src: refCentrePath, whiteBg: false, exactRef: true, isCentreRef: true,  targetHairRGB: centreHair, label: 'C0 centre (ref)' },
+    { src: path.join(artDir, 'boy_head_turn_right_25pct_v2_1795869694962.jpg'),   whiteBg: true, exactRef: false, isCentreRef: false, targetHairRGB: lerpRGB(centreHair, rightHair, 0.2),  label: 'R1 20%-right' },
+    { src: path.join(artDir, 'boy_head_turn_50_right_v3_1795869732248.jpg'),      whiteBg: true, exactRef: false, isCentreRef: false, targetHairRGB: lerpRGB(centreHair, rightHair, 0.42), label: 'R2 42%-right' },
+    { src: path.join(artDir, 'boy_head_turn_right_25pct_1795869672272.jpg'),      whiteBg: true, exactRef: false, isCentreRef: false, targetHairRGB: lerpRGB(centreHair, rightHair, 0.65), label: 'R3 62%-right' },
+    { src: path.join(artDir, 'boy_head_turn_50_right_v2_1795869698517.jpg'),      whiteBg: true, exactRef: false, isCentreRef: false, targetHairRGB: lerpRGB(centreHair, rightHair, 0.85), label: 'R4 82%-right' },
+    { src: refRightPath, whiteBg: false, exactRef: true,  isCentreRef: false, targetHairRGB: rightHair, label: 'R5 full-right (ref)' }
   ];
 
   // Clear old h_*.webp
@@ -287,7 +459,7 @@ async function main() {
   let prev = null;
   const diffs = [];
   for (let i = 0; i < sequence.length; i++) {
-    const { webp, aligned, shift } = await processSource(sequence[i], refRaw);
+    const { webp, aligned, shift } = await processSource(sequence[i], refRaw, refTorso, targetHoodieRGB);
     const name = `h_${String(i).padStart(2, '0')}.webp`;
     fs.writeFileSync(path.join(horizDir, name), webp);
 
@@ -334,7 +506,7 @@ async function main() {
         centerIndex,
         pattern: 'h_XX.webp',
         arcPositions,
-        note: '15-frame symmetric, full-hair, true 3D head-rotation horizontal strip with arc-length map.'
+        note: '11-frame reference-matched horizontal strip with locked original hoodie/torso and matched chestnut hair.'
       },
       null,
       2

@@ -1,23 +1,19 @@
 {
-  "count": 15,
-  "centerIndex": 7,
+  "count": 11,
+  "centerIndex": 5,
   "pattern": "h_XX.webp",
   "arcPositions": [
     -1,
-    -0.8163,
-    -0.7755,
-    -0.5,
-    -0.4184,
-    -0.1939,
-    -0.1224,
+    -0.8295,
+    -0.6364,
+    -0.3409,
+    -0.0795,
     0,
-    0.0496,
-    0.2893,
-    0.3719,
-    0.4628,
-    0.6694,
-    0.7521,
+    0.0941,
+    0.3882,
+    0.5882,
+    0.8471,
     1
   ],
-  "note": "15-frame symmetric, full-hair, true 3D head-rotation horizontal strip with arc-length map."
+  "note": "11-frame reference-matched horizontal strip with locked original hoodie/torso and matched chestnut hair."
 }
