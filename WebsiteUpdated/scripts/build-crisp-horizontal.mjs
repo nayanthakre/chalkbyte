@@ -259,20 +259,24 @@ async function main() {
     .raw()
     .toBuffer();
 
-  // 11-frame evenly-spaced, monotonically ordered TRUE 3D head-rotation sequence
-  // (-100%, -80%, -60%, -40%, -20%, 0%, +20%, +40%, +60%, +80%, +100%) — zero creepy side-eye
+  // 15-frame symmetric, full-hair, true 3D head-rotation horizontal sequence
+  // (7 left + 1 centre + 7 right — zero creepy side-eye, zero bald ear patches)
   const sequence = [
-    { src: path.join(baseDir, 'h_00.webp'), whiteBg: false, sharpen: true,  label: '-100% full-left' },
-    { src: path.join(baseDir, 'h_01.webp'), whiteBg: false, sharpen: false, label: '-80% near-full-left' },
-    { src: path.join(artDir,  'left_mid_v3_1795858603722.jpg'), whiteBg: true, sharpen: false, label: '-60% mid-far-left' },
-    { src: path.join(baseDir, 'h_03.webp'), whiteBg: false, sharpen: false, label: '-40% medium-left' },
-    { src: path.join(artDir,  'boy_head_left_20deg_v3_1795860508383.jpg'), whiteBg: true, sharpen: false, label: '-20% slight-left' },
-    { src: path.join(gazeDir, 'centre.webp'), whiteBg: false, sharpen: false, label: '0% centre' },
-    { src: path.join(artDir,  'h_boy_right_20deg_v3_1795860506122.jpg'), whiteBg: true, sharpen: false, label: '+20% slight-right' },
-    { src: path.join(artDir,  'boy_right_turn_mirror_h04_1795860525798.jpg'), whiteBg: true, sharpen: false, label: '+40% medium-right' },
-    { src: path.join(artDir,  'h_boy_right_20deg_v2_1795860484288.jpg'), whiteBg: true, sharpen: false, label: '+60% mid-far-right' },
-    { src: path.join(baseDir, 'h_09.webp'), whiteBg: false, sharpen: false, label: '+80% near-full-right' },
-    { src: path.join(baseDir, 'h_10.webp'), whiteBg: false, sharpen: true,  label: '+100% full-right' }
+    { src: path.join(baseDir, 'h_00.webp'), whiteBg: false, sharpen: true,  label: 'L7 full-left' },
+    { src: path.join(artDir,  'h_01_80pct_left_v3_1795862497391.jpg'), whiteBg: true, sharpen: false, label: 'L6 near-full-left' },
+    { src: path.join(artDir,  'gaze_h_70_left_final_1795862978719.jpg'), whiteBg: true, sharpen: false, label: 'L5 strong-left' },
+    { src: path.join(artDir,  'left_mid_v3_1795858603722.jpg'), whiteBg: true, sharpen: false, label: 'L4 mid-far-left' },
+    { src: path.join(baseDir, 'h_03.webp'), whiteBg: false, sharpen: false, label: 'L3 medium-left' },
+    { src: path.join(artDir,  'gaze_h_30_left_v3_1795862938492.jpg'), whiteBg: true, sharpen: false, label: 'L2 quarter-left' },
+    { src: path.join(artDir,  'boy_head_left_20deg_v3_1795860508383.jpg'), whiteBg: true, sharpen: false, label: 'L1 slight-left' },
+    { src: path.join(gazeDir, 'centre.webp'), whiteBg: false, sharpen: false, label: 'C0 centre' },
+    { src: path.join(artDir,  'h_boy_right_20deg_v3_1795860506122.jpg'), whiteBg: true, sharpen: false, label: 'R1 slight-right' },
+    { src: path.join(artDir,  'boy_right_turn_mirror_h04_1795860525798.jpg'), whiteBg: true, sharpen: false, label: 'R2 quarter-right' },
+    { src: path.join(artDir,  'h_06_07_midpoint_30pct_right_v2_1795862925142.jpg'), whiteBg: true, sharpen: false, label: 'R3 medium-right' },
+    { src: path.join(artDir,  'gaze_h_mid_07_08_1795862904509.jpg'), whiteBg: true, sharpen: false, label: 'R4 mid-far-right' },
+    { src: path.join(artDir,  'h_boy_right_20deg_v2_1795860484288.jpg'), whiteBg: true, sharpen: false, label: 'R5 strong-right' },
+    { src: path.join(artDir,  'h_09_halfway_80pct_v3_1795862496277.jpg'), whiteBg: true, sharpen: false, label: 'R6 near-full-right' },
+    { src: path.join(baseDir, 'h_10.webp'), whiteBg: false, sharpen: true,  label: 'R7 full-right' }
   ];
 
   // Clear old h_*.webp
@@ -281,6 +285,7 @@ async function main() {
   }
 
   let prev = null;
+  const diffs = [];
   for (let i = 0; i < sequence.length; i++) {
     const { webp, aligned, shift } = await processSource(sequence[i], refRaw);
     const name = `h_${String(i).padStart(2, '0')}.webp`;
@@ -297,11 +302,30 @@ async function main() {
       }
       diff = Math.round(diff / (SIZE * SIZE));
     }
+    diffs.push(diff);
     prev = aligned;
     console.log(name, sequence[i].label.padEnd(18), 'shift:', `${shift.dx},${shift.dy}`.padEnd(6), 'diffFromPrev:', diff, 'bytes:', webp.length);
   }
 
   const centerIndex = Math.floor(sequence.length / 2);
+  // Compute symmetric arc-length positions in [-1..0..+1] so head rotation speed is visually uniform
+  const leftCum = [0];
+  for (let i = centerIndex - 1; i >= 0; i--) {
+    leftCum.unshift(leftCum[0] + Math.max(4, diffs[i + 1]));
+  }
+  const leftTotal = leftCum[0] || 1;
+  const rightCum = [0];
+  for (let i = centerIndex + 1; i < sequence.length; i++) {
+    rightCum.push(rightCum[rightCum.length - 1] + Math.max(4, diffs[i]));
+  }
+  const rightTotal = rightCum[rightCum.length - 1] || 1;
+  const arcPositions = [];
+  for (let i = 0; i < centerIndex; i++) arcPositions.push(Number((-leftCum[i] / leftTotal).toFixed(4)));
+  arcPositions.push(0);
+  for (let i = 1; i < rightCum.length; i++) arcPositions.push(Number((rightCum[i] / rightTotal).toFixed(4)));
+
+  console.log('arcPositions:', JSON.stringify(arcPositions));
+
   fs.writeFileSync(
     path.join(horizDir, 'manifest.json'),
     JSON.stringify(
@@ -309,7 +333,8 @@ async function main() {
         count: sequence.length,
         centerIndex,
         pattern: 'h_XX.webp',
-        note: '11-frame evenly-spaced (-100%..0%..+100%) true 3D head-rotation horizontal strip (zero side-eye).'
+        arcPositions,
+        note: '15-frame symmetric, full-hair, true 3D head-rotation horizontal strip with arc-length map.'
       },
       null,
       2

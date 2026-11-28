@@ -46,9 +46,11 @@
     const HEAD_CENTER_Y_RATIO = 0.34;    // Vertical middle of face (eyes/nose bridge)
     const INNER_FACE_HALF_W = 115;       // Keep horizontal lock across inner face width (no accidental down drop)
     const DOWNWARD_PITCH_SCALE = 0.75;   // Softens downward tilt so face stays natural & visible
-    const H_STRIP_COUNT = 11;            // h_00 … h_10 (evenly spaced -100%..0%..+100% true 3D head turns)
-    const H_STRIP_CENTER = 5;            // h_05 = centre
-    const HORIZONTAL_ASSET_VER = '20261128d';
+    const H_STRIP_COUNT = 15;            // h_00 … h_14 (15 symmetric full-hair true 3D head-turn frames)
+    const H_STRIP_CENTER = 7;            // h_07 = centre
+    const H_ARC_POSITIONS = [-1, -0.8163, -0.7755, -0.5, -0.4184, -0.1939, -0.1224, 0, 0.0496, 0.2893, 0.3719, 0.4628, 0.6694, 0.7521, 1];
+    const HORIZONTAL_SPRING_OMEGA = 28;  // Critically-damped spring frequency (silky ease-in/out, ~140ms)
+    const HORIZONTAL_ASSET_VER = '20261128f';
 
     // Sprite Sheet state
     let spriteSheet = new Image();
@@ -65,8 +67,10 @@
     const horizontalCache = new Array(H_STRIP_COUNT);
     let horizontalLoaded = 0;
     let sideAmount = 0;       // -1 left … 0 centre … +1 right
+    let sideVel = 0;          // critically-damped spring velocity for silky horizontal ease
     let targetSideAmount = 0;
     let currentHFrame = H_STRIP_CENTER;
+    let prevHFrame = H_STRIP_CENTER;
 
     // Key poses fallback map (100% Authentic Characters, Zero Mismatched AI Intermediates)
     const defaultFrames = {
@@ -285,10 +289,19 @@
         return absDx <= INNER_FACE_HALF_W;
     }
 
+    // Arc-length mapped lookup: produces 100% uniform visual head-turn speed across all 15 frames
     function sideAmountToHFrame(amount) {
-        // -1 → 0 (full left), 0 → 5 (centre), +1 → 10 (full right)
-        const t = (Math.max(-1, Math.min(1, amount)) + 1) * 0.5; // 0..1
-        return t * (H_STRIP_COUNT - 1);
+        const a = Math.max(-1, Math.min(1, amount));
+        for (let i = 0; i < H_ARC_POSITIONS.length - 1; i++) {
+            const p0 = H_ARC_POSITIONS[i];
+            const p1 = H_ARC_POSITIONS[i + 1];
+            if (a >= p0 && a <= p1) {
+                const span = p1 - p0;
+                const t = span > 1e-6 ? (a - p0) / span : 0;
+                return i + t;
+            }
+        }
+        return a < 0 ? 0 : H_STRIP_COUNT - 1;
     }
 
     function isReadyImage(img) {
@@ -323,27 +336,48 @@
         return true;
     }
 
-    // Crisp single-frame horizontal render (Zero double-eye ghosting)
-    function drawHorizontalFrame(frameIndex) {
+    // Motion-aware horizontal render: razor-sharp single frames at rest/slow speeds,
+    // silky sub-frame smoothing during active sweeps (eliminates step feel with zero resting ghosting)
+    function drawHorizontalFrame(frameIndex, hSpeed = 0) {
         if (!ctx || !canvas) return;
-        const idx = Math.max(0, Math.min(H_STRIP_COUNT - 1, Math.round(frameIndex)));
-        const cacheKey = 'hstrip_' + idx;
+        const clamped = Math.max(0, Math.min(H_STRIP_COUNT - 1, frameIndex));
+        const absSpeed = Math.abs(hSpeed);
+        const motionBlend = absSpeed > 5 ? Math.min(1, (absSpeed - 5) / 14) : 0;
+
+        let idxA, idxB, frac, cacheKey;
+        if (motionBlend > 0.05) {
+            idxA = Math.floor(clamped);
+            idxB = Math.min(H_STRIP_COUNT - 1, idxA + 1);
+            const rawFrac = clamped - idxA;
+            // Attenuate blend when speed is moderate so eyes stay crisp while motion glides
+            frac = rawFrac <= 0.5
+                ? rawFrac * motionBlend
+                : 1 - (1 - rawFrac) * motionBlend;
+            cacheKey = 'hstrip_b_' + idxA + '_' + Math.round(frac * 16);
+        } else {
+            idxA = Math.round(clamped);
+            idxB = idxA;
+            frac = 0;
+            cacheKey = 'hstrip_' + idxA;
+        }
         if (cacheKey === lastDrawnKey) return;
 
         offCtx.clearRect(0, 0, 500, 500);
         offCtx.globalAlpha = 1;
         let drawn = false;
 
-        if (isReadyImage(horizontalCache[idx])) {
-            offCtx.drawImage(horizontalCache[idx], 0, 0, 500, 500);
+        if (idxA !== idxB && isReadyImage(horizontalCache[idxA]) && isReadyImage(horizontalCache[idxB])) {
+            drawn = drawBlendedPair(horizontalCache[idxA], horizontalCache[idxB], frac);
+        } else if (isReadyImage(horizontalCache[idxA])) {
+            offCtx.drawImage(horizontalCache[idxA], 0, 0, 500, 500);
             drawn = true;
-        } else if (idx === H_STRIP_CENTER && isReadyImage(centerFrameImg)) {
+        } else if (idxA === H_STRIP_CENTER && isReadyImage(centerFrameImg)) {
             offCtx.drawImage(centerFrameImg, 0, 0, 500, 500);
             drawn = true;
-        } else if (idx < H_STRIP_CENTER && isReadyImage(keyPoseImages.left)) {
+        } else if (idxA < H_STRIP_CENTER && isReadyImage(keyPoseImages.left)) {
             offCtx.drawImage(keyPoseImages.left, 0, 0, 500, 500);
             drawn = true;
-        } else if (idx > H_STRIP_CENTER && isReadyImage(keyPoseImages.right)) {
+        } else if (idxA > H_STRIP_CENTER && isReadyImage(keyPoseImages.right)) {
             offCtx.drawImage(keyPoseImages.right, 0, 0, 500, 500);
             drawn = true;
         }
@@ -353,7 +387,7 @@
             ctx.drawImage(offCanvas, 0, 0, canvas.width, canvas.height);
             lastDrawnKey = cacheKey;
             hidePosterFallback();
-            currentPoseKey = idx === H_STRIP_CENTER ? 'centre' : 'horizontal';
+            currentPoseKey = Math.round(clamped) === H_STRIP_CENTER ? 'centre' : 'horizontal';
         }
     }
 
@@ -559,34 +593,48 @@
 
             if (shouldSettleCenter || stayInCenter) {
                 inHorizontalMode = false;
-                const settleAlpha = 1 - Math.exp(-10 * dt);
-                sideAmount += (0 - sideAmount) * settleAlpha;
+                const omega = 14;
+                const exp = Math.exp(-omega * dt);
+                const temp = (sideVel + omega * sideAmount) * dt;
+                sideVel = (sideVel - omega * temp) * exp;
+                sideAmount = (sideAmount + temp) * exp;
                 currentHFrame = sideAmountToHFrame(sideAmount);
-                if (Math.abs(sideAmount) < 0.03) {
+                const hSpeed = (currentHFrame - prevHFrame) / dt;
+                prevHFrame = currentHFrame;
+                if (Math.abs(sideAmount) < 0.025 && Math.abs(sideVel) < 0.05) {
                     sideAmount = 0;
+                    sideVel = 0;
                     currentHFrame = H_STRIP_CENTER;
+                    prevHFrame = H_STRIP_CENTER;
                     currentPoseKey = 'centre';
                     drawPose('centre');
                 } else {
-                    drawHorizontalFrame(currentHFrame);
+                    drawHorizontalFrame(currentHFrame, hSpeed);
                 }
             }
-            // Dedicated horizontal strip (h_00…h_10): single-layer instant smooth left <-> right
+            // Dedicated horizontal strip (h_00…h_14): critically-damped spring + arc-length mapping
             else if (shouldUseHorizontalStrip(destTargetY, dx, dy, dist, center)) {
                 inHorizontalMode = true;
                 const sideFull = getSideFullPx();
                 targetSideAmount = Math.max(-1, Math.min(1, dx / sideFull));
 
-                // Single-layer smooth exponential tracking (zero triple-layer rubber-band lag!)
-                const hAlpha = 1 - Math.exp(-20 * dt);
-                sideAmount += (targetSideAmount - sideAmount) * hAlpha;
+                // Analytical critically-damped spring: silky C1 acceleration & deceleration, zero overshoot, zero lag
+                const omega = HORIZONTAL_SPRING_OMEGA;
+                const exp = Math.exp(-omega * dt);
+                const delta = sideAmount - targetSideAmount;
+                const temp = (sideVel + omega * delta) * dt;
+                sideVel = (sideVel - omega * temp) * exp;
+                sideAmount = Math.max(-1, Math.min(1, targetSideAmount + (delta + temp) * exp));
+
                 currentHFrame = sideAmountToHFrame(sideAmount);
+                const hSpeed = (currentHFrame - prevHFrame) / dt;
+                prevHFrame = currentHFrame;
 
                 // Keep 360° index synced to Left (0) / Right (84) for seamless exit into circular rotation
                 if (sideAmount < 0) currentFrame = 0;
                 else if (sideAmount > 0) currentFrame = 84;
 
-                drawHorizontalFrame(currentHFrame);
+                drawHorizontalFrame(currentHFrame, hSpeed);
             }
             // Continuous 360° circular track: single-layer instant smooth shortest-path rotation
             else {
@@ -600,7 +648,9 @@
                 // Keep horizontal strip synced to current left/right side so re-entering horizontal NEVER flickers to centre
                 const syncedSide = Math.max(-1, Math.min(1, Math.cos(theta)));
                 sideAmount = syncedSide;
+                sideVel = 0;
                 currentHFrame = sideAmountToHFrame(syncedSide);
+                prevHFrame = currentHFrame;
 
                 targetFrame = continuousAngleToFrame(theta);
 
