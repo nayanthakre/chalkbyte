@@ -2,5 +2,5 @@
   "count": 11,
   "centerIndex": 5,
   "pattern": "h_XX.webp",
-  "note": "Cleaned & torso-aligned horizontal strip (left <-> centre <-> right)."
+  "note": "Cleaned, ear-wisp-free, optical-flow dense horizontal strip (left <-> centre <-> right)."
 }

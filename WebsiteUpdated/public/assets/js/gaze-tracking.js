@@ -40,12 +40,16 @@
     const IDLE_TIMEOUT_MS = 1400; // Returns smoothly to center after 1.4s of cursor inactivity
 
     // Spatial Zones for Smooth Natural Left -> Center -> Right & 360° Transitions
-    const CENTER_RADIUS = 44;     // Head center radius for direct forward gaze (centre.webp)
-    const H_BAND_SLOPE = 0.28;    // Narrow horizontal band (±15.6°) so 360° rotation isn't hijacked
-    const H_BAND_MIN_PX = 40;     // Minimum vertical tolerance around horizontal eye line
-    const SIDE_FULL_PX = 160;     // |dx| for full left / full right
-    const H_STRIP_COUNT = 11;     // h_00 … h_10 (cleaned & torso-aligned)
-    const H_STRIP_CENTER = 5;     // h_05 = centre
+    const CENTER_RADIUS = 44;         // Head center radius for direct forward gaze (centre.webp)
+    const HEAD_TOP_RATIO = 0.08;      // Top of boy's head/hair in 500x500 stage
+    const HEAD_CHIN_RATIO = 0.56;     // Bottom of boy's chin in 500x500 stage
+    const HEAD_CENTER_Y_RATIO = 0.34; // Vertical middle of face (eyes/nose bridge)
+    const H_BAND_OUTER_SLOPE = 0.12;  // Slight tolerance far left/right when sweeping horizontally
+    const H_STRIP_COUNT = 11;         // h_00 … h_10 (cleaned, ear-wisp-free & torso-aligned)
+    const H_STRIP_CENTER = 5;         // h_05 = centre
+    const MAX_H_FRAMES_PER_SEC = 34;  // Sequential non-skipping horizontal glide speed
+    const MAX_RING_FRAMES_PER_SEC = 240; // Smooth 360° ring angular speed cap
+    const HORIZONTAL_ASSET_VER = '20261128b';
 
     // Sprite Sheet state
     let spriteSheet = new Image();
@@ -222,10 +226,10 @@
         }
     }
 
-    // Preload Option B horizontal strip (h_00.webp … h_12.webp)
+    // Preload cleaned horizontal strip (h_00.webp … h_10.webp) with cache-buster
     for (let i = 0; i < H_STRIP_COUNT; i++) {
         const img = new Image();
-        img.src = `${horizontalDir}/h_${String(i).padStart(2, '0')}.webp`;
+        img.src = `${horizontalDir}/h_${String(i).padStart(2, '0')}.webp?v=${HORIZONTAL_ASSET_VER}`;
         const commit = () => {
             horizontalCache[i] = img;
             horizontalLoaded++;
@@ -237,13 +241,17 @@
         }
     }
 
-    function isHorizontalDominant(dx, dy) {
-        const absDx = Math.abs(dx);
-        const absDy = Math.abs(dy);
-        // Hysteresis prevents mode flickering near the band edge
-        const slope = inHorizontalMode ? H_BAND_SLOPE * 1.25 : H_BAND_SLOPE;
-        const minBand = inHorizontalMode ? H_BAND_MIN_PX * 1.25 : H_BAND_MIN_PX;
-        return absDx >= 10 && absDy <= Math.max(minBand, absDx * slope);
+    function getSideFullPx() {
+        return Math.min(340, Math.max(200, window.innerWidth * 0.24));
+    }
+
+    // Horizontal Left <-> Right band spans from top of boy's head down to boy's chin
+    function isInHorizontalHeadBand(targetY, dx, head) {
+        const hyst = inHorizontalMode ? 12 : 0;
+        const sideMargin = Math.min(42, Math.abs(dx) * H_BAND_OUTER_SLOPE);
+        const topBound = head.topY - hyst - sideMargin;
+        const bottomBound = head.chinY + hyst + sideMargin;
+        return targetY >= topBound && targetY <= bottomBound;
     }
 
     function sideAmountToHFrame(amount) {
@@ -284,33 +292,29 @@
         return true;
     }
 
+    // Crisp single-frame horizontal render (Zero double-eye ghosting)
     function drawHorizontalFrame(frameIndex) {
         if (!ctx || !canvas) return;
-        const clamped = Math.max(0, Math.min(H_STRIP_COUNT - 1, frameIndex));
-        const idxA = Math.floor(clamped);
-        const idxB = Math.min(H_STRIP_COUNT - 1, idxA + 1);
-        const rawFrac = clamped - idxA;
-        // Ease blend slightly so resting poses stay razor-sharp while transitions glide
-        const frac = rawFrac < 0.1 ? 0 : rawFrac > 0.9 ? 1 : (rawFrac - 0.1) / 0.8;
-        const quant = Math.round(clamped * 20);
-        const cacheKey = 'hstrip_' + quant;
+        const idx = Math.max(0, Math.min(H_STRIP_COUNT - 1, Math.round(frameIndex)));
+        const cacheKey = 'hstrip_' + idx;
         if (cacheKey === lastDrawnKey) return;
 
         offCtx.clearRect(0, 0, 500, 500);
-        let drawn = drawBlendedPair(horizontalCache[idxA], horizontalCache[idxB], frac);
+        offCtx.globalAlpha = 1;
+        let drawn = false;
 
-        if (!drawn) {
-            const nearest = Math.round(clamped);
-            if (nearest === H_STRIP_CENTER && isReadyImage(centerFrameImg)) {
-                offCtx.drawImage(centerFrameImg, 0, 0, 500, 500);
-                drawn = true;
-            } else if (nearest < H_STRIP_CENTER && isReadyImage(keyPoseImages.left)) {
-                offCtx.drawImage(keyPoseImages.left, 0, 0, 500, 500);
-                drawn = true;
-            } else if (nearest > H_STRIP_CENTER && isReadyImage(keyPoseImages.right)) {
-                offCtx.drawImage(keyPoseImages.right, 0, 0, 500, 500);
-                drawn = true;
-            }
+        if (isReadyImage(horizontalCache[idx])) {
+            offCtx.drawImage(horizontalCache[idx], 0, 0, 500, 500);
+            drawn = true;
+        } else if (idx === H_STRIP_CENTER && isReadyImage(centerFrameImg)) {
+            offCtx.drawImage(centerFrameImg, 0, 0, 500, 500);
+            drawn = true;
+        } else if (idx < H_STRIP_CENTER && isReadyImage(keyPoseImages.left)) {
+            offCtx.drawImage(keyPoseImages.left, 0, 0, 500, 500);
+            drawn = true;
+        } else if (idx > H_STRIP_CENTER && isReadyImage(keyPoseImages.right)) {
+            offCtx.drawImage(keyPoseImages.right, 0, 0, 500, 500);
+            drawn = true;
         }
 
         if (drawn) {
@@ -318,7 +322,7 @@
             ctx.drawImage(offCanvas, 0, 0, canvas.width, canvas.height);
             lastDrawnKey = cacheKey;
             hidePosterFallback();
-            currentPoseKey = Math.round(clamped) === H_STRIP_CENTER ? 'centre' : 'horizontal';
+            currentPoseKey = idx === H_STRIP_CENTER ? 'centre' : 'horizontal';
         }
     }
 
@@ -415,7 +419,7 @@
         }, 3200);
     }
 
-    // Calculate Stage Bounding Box & Center (eye pivot)
+    // Calculate Stage Bounding Box, Head Center & Chin-to-Head Vertical Band
     function getHeadCenter() {
         if (stage) {
             const rect = stage.getBoundingClientRect();
@@ -423,19 +427,25 @@
                 stageRect = rect;
                 return {
                     x: rect.left + rect.width * 0.50,
-                    y: rect.top + rect.height * 0.30
+                    y: rect.top + rect.height * HEAD_CENTER_Y_RATIO,
+                    topY: rect.top + rect.height * HEAD_TOP_RATIO,
+                    chinY: rect.top + rect.height * HEAD_CHIN_RATIO
                 };
             }
         }
         if (stageRect && stageRect.width > 0) {
             return {
                 x: stageRect.left + stageRect.width * 0.50,
-                y: stageRect.top + stageRect.height * 0.30
+                y: stageRect.top + stageRect.height * HEAD_CENTER_Y_RATIO,
+                topY: stageRect.top + stageRect.height * HEAD_TOP_RATIO,
+                chinY: stageRect.top + stageRect.height * HEAD_CHIN_RATIO
             };
         }
         return {
             x: window.innerWidth * 0.50,
-            y: window.innerHeight * 0.50
+            y: window.innerHeight * 0.45,
+            topY: window.innerHeight * 0.25,
+            chinY: window.innerHeight * 0.65
         };
     }
 
@@ -491,7 +501,7 @@
         }
 
         // Frame-rate-independent exponential damping on gaze target coordinates
-        const posSpeed = isIdle ? 5.5 : 9.0;
+        const posSpeed = isIdle ? 5.5 : 10.0;
         const posAlpha = 1 - Math.exp(-posSpeed * dt);
         currentTargetX += (destTargetX - currentTargetX) * posAlpha;
         currentTargetY += (destTargetY - currentTargetY) * posAlpha;
@@ -501,18 +511,20 @@
         const dist = Math.hypot(dx, dy);
 
         if (!isWaving) {
-            const settleRadius = currentPoseKey === 'directional' ? 20 : CENTER_RADIUS;
+            const settleRadius = currentPoseKey === 'directional' ? 22 : CENTER_RADIUS;
             const shouldSettleCenter = (isIdle || !isMouseActive) && dist < settleRadius;
             const stayInCenter = currentPoseKey === 'centre' && dist < CENTER_RADIUS && (isIdle || !isMouseActive);
 
             if (shouldSettleCenter || stayInCenter) {
                 inHorizontalMode = false;
                 targetSideAmount = 0;
-                const hAlpha = 1 - Math.exp(-14 * dt);
+                const hAlpha = 1 - Math.exp(-12 * dt);
                 sideAmount += (0 - sideAmount) * hAlpha;
                 const settleH = sideAmountToHFrame(sideAmount);
-                currentHFrame += (settleH - currentHFrame) * hAlpha;
-                if (Math.abs(sideAmount) < 0.03) {
+                const maxStep = MAX_H_FRAMES_PER_SEC * dt;
+                const deltaH = Math.max(-maxStep, Math.min(maxStep, (settleH - currentHFrame) * hAlpha));
+                currentHFrame += deltaH;
+                if (Math.abs(sideAmount) < 0.03 && Math.abs(currentHFrame - H_STRIP_CENTER) < 0.15) {
                     sideAmount = 0;
                     currentHFrame = H_STRIP_CENTER;
                     currentPoseKey = 'centre';
@@ -521,39 +533,42 @@
                     drawHorizontalFrame(currentHFrame);
                 }
             }
-            // Dedicated horizontal strip (h_00…h_10) for smooth Left ↔ Centre ↔ Right
-            else if (isHorizontalDominant(dx, dy)) {
+            // Dedicated horizontal strip (h_00…h_10): anywhere from boy's head top to boy's chin
+            else if (isInHorizontalHeadBand(currentTargetY, dx, center)) {
                 inHorizontalMode = true;
-                targetSideAmount = Math.max(-1, Math.min(1, dx / SIDE_FULL_PX));
-                const crossing = Math.abs(targetSideAmount - sideAmount) > 0.85;
-                const hAlpha = 1 - Math.exp(-(crossing ? 18 : 13) * dt);
+                const sideFull = getSideFullPx();
+                targetSideAmount = Math.max(-1, Math.min(1, dx / sideFull));
+                const hAlpha = 1 - Math.exp(-12 * dt);
                 sideAmount += (targetSideAmount - sideAmount) * hAlpha;
 
                 const targetH = sideAmountToHFrame(sideAmount);
-                currentHFrame += (targetH - currentHFrame) * hAlpha;
+                const desiredDelta = (targetH - currentHFrame) * (1 - Math.exp(-18 * dt));
+                const maxStep = MAX_H_FRAMES_PER_SEC * dt;
+                currentHFrame += Math.max(-maxStep, Math.min(maxStep, desiredDelta));
 
-                // Keep 360° index smoothly synced near Left (0) / Right (84) for seamless exit
+                // Keep 360° index synced to Left (0) / Right (84) for seamless exit above head / below chin
                 if (sideAmount < 0) currentFrame = 0;
                 else if (sideAmount > 0) currentFrame = 84;
 
                 drawHorizontalFrame(currentHFrame);
             }
-            // 360° circular track (all 143 frames) with continuous shortest-path interpolation
+            // 360° circular track (above head or below chin): continuous shortest-path interpolation
             else {
                 inHorizontalMode = false;
-                const hAlpha = 1 - Math.exp(-14 * dt);
-                targetSideAmount = 0;
-                sideAmount += (0 - sideAmount) * hAlpha;
-                currentHFrame += (H_STRIP_CENTER - currentHFrame) * hAlpha;
 
                 let theta = Math.atan2(dy, dx);
                 if (theta < 0) theta += Math.PI * 2;
+
+                // Keep horizontal strip synced to current left/right side so re-entering horizontal NEVER flickers to centre
+                const syncedSide = Math.max(-1, Math.min(1, Math.cos(theta)));
+                sideAmount = syncedSide;
+                currentHFrame = sideAmountToHFrame(syncedSide);
 
                 targetFrame = continuousAngleToFrame(theta);
 
                 if (currentPoseKey === 'centre') {
                     currentFrame = targetFrame;
-                } else if (currentPoseKey === 'horizontal' && Math.abs(sideAmount) < 0.2) {
+                } else if (currentPoseKey === 'horizontal' && Math.abs(dx) < CENTER_RADIUS) {
                     currentFrame = targetFrame;
                 }
 
@@ -564,7 +579,9 @@
                 while (frameDiff < -TOTAL_FRAMES / 2) frameDiff += TOTAL_FRAMES;
 
                 const frameAlpha = 1 - Math.exp(-14 * dt);
-                currentFrame += frameDiff * frameAlpha;
+                const maxRingStep = MAX_RING_FRAMES_PER_SEC * dt;
+                const step = Math.max(-maxRingStep, Math.min(maxRingStep, frameDiff * frameAlpha));
+                currentFrame += step;
                 while (currentFrame < 0) currentFrame += TOTAL_FRAMES;
                 while (currentFrame >= TOTAL_FRAMES) currentFrame -= TOTAL_FRAMES;
 
