@@ -198,8 +198,6 @@
     let lastPointerTime = 0;
     let mouseX = 0;
     let mouseY = 0;
-    let isWaving = false;
-    let waveTimer = null;
     let animRunning = false;
 
     // Load Sprite Sheet (Single HTTP request, instant GPU texture)
@@ -470,18 +468,27 @@
         }
     }
 
-    // Trigger waving / greeting interaction
-    function triggerGreeting() {
-        isWaving = true;
-        currentPoseKey = 'directional';
-        targetFrame = 36.0;
-
-        if (waveTimer) clearTimeout(waveTimer);
-        waveTimer = setTimeout(() => {
-            isWaving = false;
-            currentPoseKey = 'centre';
-            drawPose('centre');
-        }, 3200);
+    // Reset gaze cleanly to center pose (used on click / double-click; resumes tracking as soon as cursor moves)
+    function lookCenter() {
+        const center = getHeadCenter();
+        hasUserMovedMouse = false;
+        isMouseActive = false;
+        inHorizontalMode = false;
+        sideAmount = 0;
+        sideVel = 0;
+        targetSideAmount = 0;
+        currentHFrame = H_STRIP_CENTER;
+        prevHFrame = H_STRIP_CENTER;
+        currentTargetX = center.x;
+        currentTargetY = center.y;
+        prevTargetX = center.x;
+        prevTargetY = center.y;
+        destTargetX = center.x;
+        destTargetY = center.y;
+        smoothVelX = 0;
+        smoothVelY = 0;
+        currentPoseKey = 'centre';
+        drawPose('centre');
     }
 
     // Calculate Stage Bounding Box, Head Center & Chin-to-Head Vertical Band
@@ -542,8 +549,8 @@
         const headCenterX = center.x;
         const headCenterY = center.y;
 
-        // When refreshing or before user moves cursor: strictly stay 100% center
-        if (!hasUserMovedMouse && !isWaving) {
+        // When refreshing, after click/double-click, or before user moves cursor: strictly stay 100% center
+        if (!hasUserMovedMouse) {
             currentTargetX = headCenterX;
             currentTargetY = headCenterY;
             prevTargetX = headCenterX;
@@ -560,7 +567,7 @@
 
         const isIdle = isMouseActive && (timestamp - lastPointerTime > IDLE_TIMEOUT_MS);
 
-        if (isMouseActive && !isIdle && !isWaving) {
+        if (isMouseActive && !isIdle) {
             destTargetX = mouseX;
             destTargetY = mouseY;
         } else {
@@ -586,96 +593,92 @@
         const dy = destTargetY - headCenterY;
         const dist = Math.hypot(dx, dy);
 
-        if (!isWaving) {
-            const settleRadius = currentPoseKey === 'directional' ? 22 : CENTER_RADIUS;
-            const shouldSettleCenter = (isIdle || !isMouseActive) && dist < settleRadius;
-            const stayInCenter = currentPoseKey === 'centre' && dist < CENTER_RADIUS && (isIdle || !isMouseActive);
+        const settleRadius = currentPoseKey === 'directional' ? 22 : CENTER_RADIUS;
+        const shouldSettleCenter = (isIdle || !isMouseActive) && dist < settleRadius;
+        const stayInCenter = currentPoseKey === 'centre' && dist < CENTER_RADIUS && (isIdle || !isMouseActive);
 
-            if (shouldSettleCenter || stayInCenter) {
-                inHorizontalMode = false;
-                const omega = 14;
-                const exp = Math.exp(-omega * dt);
-                const temp = (sideVel + omega * sideAmount) * dt;
-                sideVel = (sideVel - omega * temp) * exp;
-                sideAmount = (sideAmount + temp) * exp;
-                currentHFrame = sideAmountToHFrame(sideAmount);
-                const hSpeed = (currentHFrame - prevHFrame) / dt;
-                prevHFrame = currentHFrame;
-                if (Math.abs(sideAmount) < 0.025 && Math.abs(sideVel) < 0.05) {
-                    sideAmount = 0;
-                    sideVel = 0;
-                    currentHFrame = H_STRIP_CENTER;
-                    prevHFrame = H_STRIP_CENTER;
-                    currentPoseKey = 'centre';
-                    drawPose('centre');
-                } else {
-                    drawHorizontalFrame(currentHFrame, hSpeed);
-                }
-            }
-            // Dedicated horizontal strip (h_00…h_14): critically-damped spring + arc-length mapping
-            else if (shouldUseHorizontalStrip(destTargetY, dx, dy, dist, center)) {
-                inHorizontalMode = true;
-                const sideFull = getSideFullPx();
-                targetSideAmount = Math.max(-1, Math.min(1, dx / sideFull));
-
-                // Analytical critically-damped spring: silky C1 acceleration & deceleration, zero overshoot, zero lag
-                const omega = HORIZONTAL_SPRING_OMEGA;
-                const exp = Math.exp(-omega * dt);
-                const delta = sideAmount - targetSideAmount;
-                const temp = (sideVel + omega * delta) * dt;
-                sideVel = (sideVel - omega * temp) * exp;
-                sideAmount = Math.max(-1, Math.min(1, targetSideAmount + (delta + temp) * exp));
-
-                currentHFrame = sideAmountToHFrame(sideAmount);
-                const hSpeed = (currentHFrame - prevHFrame) / dt;
-                prevHFrame = currentHFrame;
-
-                // Keep 360° index synced to Left (0) / Right (84) for seamless exit into circular rotation
-                if (sideAmount < 0) currentFrame = 0;
-                else if (sideAmount > 0) currentFrame = 84;
-
+        if (shouldSettleCenter || stayInCenter) {
+            inHorizontalMode = false;
+            const omega = 14;
+            const exp = Math.exp(-omega * dt);
+            const temp = (sideVel + omega * sideAmount) * dt;
+            sideVel = (sideVel - omega * temp) * exp;
+            sideAmount = (sideAmount + temp) * exp;
+            currentHFrame = sideAmountToHFrame(sideAmount);
+            const hSpeed = (currentHFrame - prevHFrame) / dt;
+            prevHFrame = currentHFrame;
+            if (Math.abs(sideAmount) < 0.025 && Math.abs(sideVel) < 0.05) {
+                sideAmount = 0;
+                sideVel = 0;
+                currentHFrame = H_STRIP_CENTER;
+                prevHFrame = H_STRIP_CENTER;
+                currentPoseKey = 'centre';
+                drawPose('centre');
+            } else {
                 drawHorizontalFrame(currentHFrame, hSpeed);
             }
-            // Continuous 360° circular track: single-layer instant smooth shortest-path rotation
-            else {
-                inHorizontalMode = false;
+        }
+        // Dedicated horizontal strip (h_00…h_14): critically-damped spring + arc-length mapping
+        else if (shouldUseHorizontalStrip(destTargetY, dx, dy, dist, center)) {
+            inHorizontalMode = true;
+            const sideFull = getSideFullPx();
+            targetSideAmount = Math.max(-1, Math.min(1, dx / sideFull));
 
-                // Gently soften downward pitch so head does not tilt too far down while keeping full 360° continuity
-                const effectiveDy = dy > 0 ? dy * DOWNWARD_PITCH_SCALE : dy;
-                let theta = Math.atan2(effectiveDy, dx);
-                if (theta < 0) theta += Math.PI * 2;
+            // Analytical critically-damped spring: silky C1 acceleration & deceleration, zero overshoot, zero lag
+            const omega = HORIZONTAL_SPRING_OMEGA;
+            const exp = Math.exp(-omega * dt);
+            const delta = sideAmount - targetSideAmount;
+            const temp = (sideVel + omega * delta) * dt;
+            sideVel = (sideVel - omega * temp) * exp;
+            sideAmount = Math.max(-1, Math.min(1, targetSideAmount + (delta + temp) * exp));
 
-                // Keep horizontal strip synced to current left/right side so re-entering horizontal NEVER flickers to centre
-                const syncedSide = Math.max(-1, Math.min(1, Math.cos(theta)));
-                sideAmount = syncedSide;
-                sideVel = 0;
-                currentHFrame = sideAmountToHFrame(syncedSide);
-                prevHFrame = currentHFrame;
+            currentHFrame = sideAmountToHFrame(sideAmount);
+            const hSpeed = (currentHFrame - prevHFrame) / dt;
+            prevHFrame = currentHFrame;
 
-                targetFrame = continuousAngleToFrame(theta);
+            // Keep 360° index synced to Left (0) / Right (84) for seamless exit into circular rotation
+            if (sideAmount < 0) currentFrame = 0;
+            else if (sideAmount > 0) currentFrame = 84;
 
-                if (currentPoseKey === 'centre') {
-                    currentFrame = targetFrame;
-                } else if (currentPoseKey === 'horizontal' && Math.abs(dx) < 24) {
-                    currentFrame = targetFrame;
-                }
+            drawHorizontalFrame(currentHFrame, hSpeed);
+        }
+        // Continuous 360° circular track: single-layer instant smooth shortest-path rotation
+        else {
+            inHorizontalMode = false;
 
-                currentPoseKey = 'directional';
+            // Gently soften downward pitch so head does not tilt too far down while keeping full 360° continuity
+            const effectiveDy = dy > 0 ? dy * DOWNWARD_PITCH_SCALE : dy;
+            let theta = Math.atan2(effectiveDy, dx);
+            if (theta < 0) theta += Math.PI * 2;
 
-                let frameDiff = targetFrame - currentFrame;
-                while (frameDiff > TOTAL_FRAMES / 2) frameDiff -= TOTAL_FRAMES;
-                while (frameDiff < -TOTAL_FRAMES / 2) frameDiff += TOTAL_FRAMES;
+            // Keep horizontal strip synced to current left/right side so re-entering horizontal NEVER flickers to centre
+            const syncedSide = Math.max(-1, Math.min(1, Math.cos(theta)));
+            sideAmount = syncedSide;
+            sideVel = 0;
+            currentHFrame = sideAmountToHFrame(syncedSide);
+            prevHFrame = currentHFrame;
 
-                // Single-layer smooth exponential tracking (matches horizontal responsiveness 1-to-1)
-                const frameAlpha = 1 - Math.exp(-20 * dt);
-                currentFrame += frameDiff * frameAlpha;
-                while (currentFrame < 0) currentFrame += TOTAL_FRAMES;
-                while (currentFrame >= TOTAL_FRAMES) currentFrame -= TOTAL_FRAMES;
+            targetFrame = continuousAngleToFrame(theta);
 
-                drawPose('directional', currentFrame);
+            if (currentPoseKey === 'centre') {
+                currentFrame = targetFrame;
+            } else if (currentPoseKey === 'horizontal' && Math.abs(dx) < 24) {
+                currentFrame = targetFrame;
             }
-        } else {
-            drawPose('directional', targetFrame);
+
+            currentPoseKey = 'directional';
+
+            let frameDiff = targetFrame - currentFrame;
+            while (frameDiff > TOTAL_FRAMES / 2) frameDiff -= TOTAL_FRAMES;
+            while (frameDiff < -TOTAL_FRAMES / 2) frameDiff += TOTAL_FRAMES;
+
+            // Single-layer smooth exponential tracking (matches horizontal responsiveness 1-to-1)
+            const frameAlpha = 1 - Math.exp(-20 * dt);
+            currentFrame += frameDiff * frameAlpha;
+            while (currentFrame < 0) currentFrame += TOTAL_FRAMES;
+            while (currentFrame >= TOTAL_FRAMES) currentFrame -= TOTAL_FRAMES;
+
+            drawPose('directional', currentFrame);
         }
 
         requestAnimationFrame(loop);
@@ -748,9 +751,14 @@
     window.addEventListener('resize', updateStageRect, { passive: true });
     window.addEventListener('scroll', updateStageRect, { passive: true });
 
-    // Interaction triggers
+    // Interaction triggers: on click or double-click, look straight at center (never lock or look down)
     stage.addEventListener('click', () => {
-        triggerGreeting();
+        lookCenter();
+    });
+
+    stage.addEventListener('dblclick', (e) => {
+        e.preventDefault();
+        lookCenter();
     });
 
     stage.addEventListener('pointerenter', () => {
@@ -764,13 +772,8 @@
 
     // Public API for external buttons / nav
     window.setHeroBoyPose = function (direction) {
-        if (direction === 'wave' || direction === 'downStraight') {
-            triggerGreeting();
-        } else if (direction === 'centre' || direction === 'center') {
-            hasUserMovedMouse = false;
-            isMouseActive = false;
-            currentPoseKey = 'centre';
-            drawPose('centre');
+        if (direction === 'wave' || direction === 'downStraight' || direction === 'centre' || direction === 'center') {
+            lookCenter();
         } else if (direction === 'midLeft') {
             currentPoseKey = 'midLeft';
             drawPose('midLeft');
