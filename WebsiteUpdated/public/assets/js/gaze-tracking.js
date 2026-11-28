@@ -39,17 +39,16 @@
     const SPRITE_CELL_SIZE = 320;
     const IDLE_TIMEOUT_MS = 1400; // Returns smoothly to center after 1.4s of cursor inactivity
 
-    // Spatial Zones for Smooth Natural Left -> Center -> Right & 360° Transitions
-    const CENTER_RADIUS = 40;            // Idle center settle radius
+    // Spatial Zones for Instant, Smooth Left -> Center -> Right & 360° Transitions
+    const CENTER_RADIUS = 38;            // Idle center settle radius
     const HEAD_TOP_RATIO = 0.08;         // Top of boy's head/hair in 500x500 stage
     const HEAD_CHIN_RATIO = 0.56;        // Bottom of boy's chin in 500x500 stage
     const HEAD_CENTER_Y_RATIO = 0.34;    // Vertical middle of face (eyes/nose bridge)
+    const INNER_FACE_HALF_W = 115;       // Keep horizontal lock across inner face width (no accidental down drop)
     const DOWNWARD_PITCH_SCALE = 0.75;   // Softens downward tilt so face stays natural & visible
-    const H_STRIP_COUNT = 17;            // h_00 … h_16 (17 razor-sharp, torso-aligned frames)
-    const H_STRIP_CENTER = 8;            // h_08 = centre
-    const MAX_H_FRAMES_PER_SEC = 56;     // Smooth sequential glide matching circular fluidity
-    const MAX_RING_FRAMES_PER_SEC = 240; // Smooth 360° ring angular speed cap
-    const HORIZONTAL_ASSET_VER = '20261128c';
+    const H_STRIP_COUNT = 11;            // h_00 … h_10 (evenly spaced -100%..0%..+100% true 3D head turns)
+    const H_STRIP_CENTER = 5;            // h_05 = centre
+    const HORIZONTAL_ASSET_VER = '20261128d';
 
     // Sprite Sheet state
     let spriteSheet = new Image();
@@ -250,7 +249,8 @@
     }
 
     // Decide whether pointer is performing a horizontal left-right sweep across the chin-to-head-top
-    // band vs. orbiting continuously in a 360° circular path (never freezes between chin & head top).
+    // band vs. orbiting continuously in a 360° circular path (never freezes between chin & head top,
+    // and never accidentally drops down while moving across the inner face area).
     function shouldUseHorizontalStrip(targetY, dx, dy, dist, head) {
         const insideHeadBand = targetY >= head.topY && targetY <= head.chinY;
         if (!insideHeadBand) return false;
@@ -261,24 +261,28 @@
         const speed = Math.hypot(absVx, absVy);
 
         if (inHorizontalMode) {
-            // Release into 360° ring immediately if moving vertically/orbiting along the left or right side
-            if (absDx > 60 && speed > 22 && absVy > absVx * 1.05) {
+            // Protect inner face width from accidental downward drop on slight vertical hand jitter
+            if (absDx <= INNER_FACE_HALF_W) {
+                return true;
+            }
+            // Outside the face width, release smoothly into 360° ring when moving vertically/orbiting
+            if (speed > 25 && absVy > absVx * 1.15) {
                 return false;
             }
             return true;
         }
 
         // Currently in 360° circular mode: do NOT hijack/freeze an active circular orbit!
-        // Only switch to horizontal strip on a clearly horizontal left-right sweep (|vx| > 2.4 * |vy|).
+        // Switch into horizontal strip on a clearly horizontal left-right sweep (|vx| > 2.2 * |vy|)
+        // or when cursor moves directly onto the inner face area.
         if (speed > 20) {
-            if (absVx > absVy * 2.4) {
+            if (absVx > absVy * 2.2) {
                 return true;
             }
             return false;
         }
 
-        // Slow/stationary pointer inside the inner face width uses horizontal left-right
-        return absDx < 65;
+        return absDx <= INNER_FACE_HALF_W;
     }
 
     function sideAmountToHFrame(amount) {
@@ -531,23 +535,21 @@
             destTargetY = headCenterY;
         }
 
-        // Frame-rate-independent exponential damping on gaze target coordinates
-        const posSpeed = isIdle ? 5.5 : 11.0;
-        const posAlpha = 1 - Math.exp(-posSpeed * dt);
-        currentTargetX += (destTargetX - currentTargetX) * posAlpha;
-        currentTargetY += (destTargetY - currentTargetY) * posAlpha;
-
-        // Track smoothed pointer velocity for gesture-aware circular vs horizontal tracking
-        const instVelX = (currentTargetX - prevTargetX) / dt;
-        const instVelY = (currentTargetY - prevTargetY) / dt;
-        const velAlpha = 1 - Math.exp(-14 * dt);
+        // Track instantaneous pointer velocity (smoothed lightly for gesture classification only — NO position lag)
+        const instVelX = (destTargetX - prevTargetX) / dt;
+        const instVelY = (destTargetY - prevTargetY) / dt;
+        const velAlpha = 1 - Math.exp(-18 * dt);
         smoothVelX += (instVelX - smoothVelX) * velAlpha;
         smoothVelY += (instVelY - smoothVelY) * velAlpha;
-        prevTargetX = currentTargetX;
-        prevTargetY = currentTargetY;
+        prevTargetX = destTargetX;
+        prevTargetY = destTargetY;
 
-        const dx = currentTargetX - headCenterX;
-        const dy = currentTargetY - headCenterY;
+        // Keep direct cursor coordinates responsive (single-layer smoothing happens on pose output below)
+        currentTargetX = destTargetX;
+        currentTargetY = destTargetY;
+
+        const dx = destTargetX - headCenterX;
+        const dy = destTargetY - headCenterY;
         const dist = Math.hypot(dx, dy);
 
         if (!isWaving) {
@@ -557,14 +559,10 @@
 
             if (shouldSettleCenter || stayInCenter) {
                 inHorizontalMode = false;
-                targetSideAmount = 0;
-                const hAlpha = 1 - Math.exp(-12 * dt);
-                sideAmount += (0 - sideAmount) * hAlpha;
-                const settleH = sideAmountToHFrame(sideAmount);
-                const maxStep = MAX_H_FRAMES_PER_SEC * dt;
-                const deltaH = Math.max(-maxStep, Math.min(maxStep, (settleH - currentHFrame) * hAlpha));
-                currentHFrame += deltaH;
-                if (Math.abs(sideAmount) < 0.03 && Math.abs(currentHFrame - H_STRIP_CENTER) < 0.15) {
+                const settleAlpha = 1 - Math.exp(-10 * dt);
+                sideAmount += (0 - sideAmount) * settleAlpha;
+                currentHFrame = sideAmountToHFrame(sideAmount);
+                if (Math.abs(sideAmount) < 0.03) {
                     sideAmount = 0;
                     currentHFrame = H_STRIP_CENTER;
                     currentPoseKey = 'centre';
@@ -573,18 +571,16 @@
                     drawHorizontalFrame(currentHFrame);
                 }
             }
-            // Dedicated horizontal strip (h_00…h_16): left <-> right sweeps across full chin-to-head-top band
-            else if (shouldUseHorizontalStrip(currentTargetY, dx, dy, dist, center)) {
+            // Dedicated horizontal strip (h_00…h_10): single-layer instant smooth left <-> right
+            else if (shouldUseHorizontalStrip(destTargetY, dx, dy, dist, center)) {
                 inHorizontalMode = true;
                 const sideFull = getSideFullPx();
                 targetSideAmount = Math.max(-1, Math.min(1, dx / sideFull));
-                const hAlpha = 1 - Math.exp(-15 * dt);
-                sideAmount += (targetSideAmount - sideAmount) * hAlpha;
 
-                const targetH = sideAmountToHFrame(sideAmount);
-                const desiredDelta = (targetH - currentHFrame) * (1 - Math.exp(-20 * dt));
-                const maxStep = MAX_H_FRAMES_PER_SEC * dt;
-                currentHFrame += Math.max(-maxStep, Math.min(maxStep, desiredDelta));
+                // Single-layer smooth exponential tracking (zero triple-layer rubber-band lag!)
+                const hAlpha = 1 - Math.exp(-20 * dt);
+                sideAmount += (targetSideAmount - sideAmount) * hAlpha;
+                currentHFrame = sideAmountToHFrame(sideAmount);
 
                 // Keep 360° index synced to Left (0) / Right (84) for seamless exit into circular rotation
                 if (sideAmount < 0) currentFrame = 0;
@@ -592,7 +588,7 @@
 
                 drawHorizontalFrame(currentHFrame);
             }
-            // Continuous 360° circular track (never freezes between chin and head top)
+            // Continuous 360° circular track: single-layer instant smooth shortest-path rotation
             else {
                 inHorizontalMode = false;
 
@@ -620,10 +616,9 @@
                 while (frameDiff > TOTAL_FRAMES / 2) frameDiff -= TOTAL_FRAMES;
                 while (frameDiff < -TOTAL_FRAMES / 2) frameDiff += TOTAL_FRAMES;
 
-                const frameAlpha = 1 - Math.exp(-15 * dt);
-                const maxRingStep = MAX_RING_FRAMES_PER_SEC * dt;
-                const step = Math.max(-maxRingStep, Math.min(maxRingStep, frameDiff * frameAlpha));
-                currentFrame += step;
+                // Single-layer smooth exponential tracking (matches horizontal responsiveness 1-to-1)
+                const frameAlpha = 1 - Math.exp(-20 * dt);
+                currentFrame += frameDiff * frameAlpha;
                 while (currentFrame < 0) currentFrame += TOTAL_FRAMES;
                 while (currentFrame >= TOTAL_FRAMES) currentFrame -= TOTAL_FRAMES;
 

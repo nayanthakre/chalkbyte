@@ -259,25 +259,20 @@ async function main() {
     .raw()
     .toBuffer();
 
-  // 17-frame monotonically ordered sequence (8 left + 1 centre + 8 right)
+  // 11-frame evenly-spaced, monotonically ordered TRUE 3D head-rotation sequence
+  // (-100%, -80%, -60%, -40%, -20%, 0%, +20%, +40%, +60%, +80%, +100%) — zero creepy side-eye
   const sequence = [
-    { src: path.join(baseDir, 'h_00.webp'), whiteBg: false, sharpen: true,  label: 'L8 full-left' },
-    { src: path.join(baseDir, 'h_01.webp'), whiteBg: false, sharpen: false, label: 'L7 near-full-left' },
-    { src: path.join(baseDir, 'h_02.webp'), whiteBg: false, sharpen: false, label: 'L6 strong-left' },
-    { src: path.join(artDir,  'left_mid_v3_1795858603722.jpg'), whiteBg: true, sharpen: false, label: 'L5 mid-far-left' },
-    { src: path.join(baseDir, 'h_03.webp'), whiteBg: false, sharpen: false, label: 'L4 medium-left' },
-    { src: path.join(artDir,  'boy_gaze_exact_mid_left_1795858833642.jpg'), whiteBg: true, sharpen: false, label: 'L3 quarter-left' },
-    { src: path.join(artDir,  'left_slight_1795858584982.jpg'), whiteBg: true, sharpen: false, label: 'L2 slight-left' },
-    { src: path.join(artDir,  'boy_gaze_halfway_left_v3_1795858811783.jpg'), whiteBg: true, sharpen: false, label: 'L1 tiny-left' },
-    { src: path.join(gazeDir, 'centre.webp'), whiteBg: false, sharpen: false, label: 'C0 centre' },
-    { src: path.join(artDir,  'right_slight_v2_1795858586862.jpg'), whiteBg: true, sharpen: false, label: 'R1 tiny-right' },
-    { src: path.join(artDir,  'right_halfway_slight_gaze_v2_1795858785111.jpg'), whiteBg: true, sharpen: false, label: 'R2 slight-right' },
-    { src: path.join(artDir,  'right_between_24deg_v3_1795858821770.jpg'), whiteBg: true, sharpen: false, label: 'R3 quarter-right' },
-    { src: path.join(artDir,  'right_slight_1795858563497.jpg'), whiteBg: true, sharpen: false, label: 'R4 medium-right' },
-    { src: path.join(artDir,  'right_mid_v3_1795858617718.jpg'), whiteBg: true, sharpen: false, label: 'R5 mid-far-right' },
-    { src: path.join(artDir,  'right_mid_1795858567366.jpg'), whiteBg: true, sharpen: false, label: 'R6 strong-right' },
-    { src: path.join(baseDir, 'h_09.webp'), whiteBg: false, sharpen: false, label: 'R7 near-full-right' },
-    { src: path.join(baseDir, 'h_10.webp'), whiteBg: false, sharpen: true,  label: 'R8 full-right' }
+    { src: path.join(baseDir, 'h_00.webp'), whiteBg: false, sharpen: true,  label: '-100% full-left' },
+    { src: path.join(baseDir, 'h_01.webp'), whiteBg: false, sharpen: false, label: '-80% near-full-left' },
+    { src: path.join(artDir,  'left_mid_v3_1795858603722.jpg'), whiteBg: true, sharpen: false, label: '-60% mid-far-left' },
+    { src: path.join(baseDir, 'h_03.webp'), whiteBg: false, sharpen: false, label: '-40% medium-left' },
+    { src: path.join(artDir,  'boy_head_left_20deg_v3_1795860508383.jpg'), whiteBg: true, sharpen: false, label: '-20% slight-left' },
+    { src: path.join(gazeDir, 'centre.webp'), whiteBg: false, sharpen: false, label: '0% centre' },
+    { src: path.join(artDir,  'h_boy_right_20deg_v3_1795860506122.jpg'), whiteBg: true, sharpen: false, label: '+20% slight-right' },
+    { src: path.join(artDir,  'boy_right_turn_mirror_h04_1795860525798.jpg'), whiteBg: true, sharpen: false, label: '+40% medium-right' },
+    { src: path.join(artDir,  'h_boy_right_20deg_v2_1795860484288.jpg'), whiteBg: true, sharpen: false, label: '+60% mid-far-right' },
+    { src: path.join(baseDir, 'h_09.webp'), whiteBg: false, sharpen: false, label: '+80% near-full-right' },
+    { src: path.join(baseDir, 'h_10.webp'), whiteBg: false, sharpen: true,  label: '+100% full-right' }
   ];
 
   // Clear old h_*.webp
@@ -314,7 +309,7 @@ async function main() {
         count: sequence.length,
         centerIndex,
         pattern: 'h_XX.webp',
-        note: '17-frame razor-sharp, torso-aligned, zero-halo horizontal gaze strip (left <-> centre <-> right).'
+        note: '11-frame evenly-spaced (-100%..0%..+100%) true 3D head-rotation horizontal strip (zero side-eye).'
       },
       null,
       2

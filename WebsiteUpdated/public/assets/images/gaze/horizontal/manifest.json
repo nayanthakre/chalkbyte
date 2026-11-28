@@ -1,6 +1,6 @@
 {
-  "count": 17,
-  "centerIndex": 8,
+  "count": 11,
+  "centerIndex": 5,
   "pattern": "h_XX.webp",
-  "note": "17-frame razor-sharp, torso-aligned, zero-halo horizontal gaze strip (left <-> centre <-> right)."
+  "note": "11-frame evenly-spaced (-100%..0%..+100%) true 3D head-rotation horizontal strip (zero side-eye)."
 }
