@@ -521,31 +521,34 @@ function morphSmoothFlow(bledA, bledB, flowAB, flowBA, t) {
       sampleBicubic(bledB, bx, by, sB);
 
       let a = sA[3] * invT + sB[3] * t;
-      // Crisp smoothstep alpha eliminates faint translucent cheek/curl slivers while keeping clean 2px AA
-      if (a <= 60) {
+      // Slightly tighter smoothstep along cheek/face silhouette prevents faint transparent cheek edges
+      const inFaceBox = y >= 155 && y <= 315 && x >= 125 && x <= 375;
+      const aLow = inFaceBox ? 90 : 60;
+      const aHigh = inFaceBox ? 182 : 198;
+      if (a <= aLow) {
         continue;
-      } else if (a >= 198) {
+      } else if (a >= aHigh) {
         a = 255;
       } else {
-        const u = (a - 60) / (198 - 60);
+        const u = (a - aLow) / (aHigh - aLow);
         a = Math.round(u * u * (3 - 2 * u) * 255);
       }
 
       const o = idx * 4;
-      // Smooth conflict-aware blend: where warped RGBs agree (98% of pixels), blend linearly by t;
-      // where a high-contrast feature like dark iris vs white sclera has residual mismatch,
-      // smoothly tighten the blend weight via a C-infinity logistic curve so ZERO double-eye/ghost blur forms.
+      // Smooth conflict-aware blend: tighten threshold inside face (nose/mouth/eyes) so low-contrast
+      // skin features (nose tip, smile line) never double/overlap while remaining C-infinity smooth.
       const rgbDiff =
         Math.abs(sA[0] - sB[0]) + Math.abs(sA[1] - sB[1]) + Math.abs(sA[2] - sB[2]);
+      const diffThresh = inFaceBox ? 28 : 75;
+      const diffRange = inFaceBox ? 65 : 140;
       let w = t;
-      if (rgbDiff > 75) {
-        const conflict = Math.min(1, (rgbDiff - 75) / 140);
-        // Smooth steepness ramp (k from 0 -> 14): turns 0.5 blend into crisp single-iris transition
-        const k = conflict * 14;
-        const sig = 1 / (1 + Math.exp(-k * (t - 0.5)));
-        // Normalize sigmoid so endpoints t=0 -> 0 and t=1 -> 1 cleanly
-        const s0 = 1 / (1 + Math.exp(k * 0.5));
-        const s1 = 1 - s0;
+      if (rgbDiff > diffThresh) {
+        const conflict = Math.min(1, (rgbDiff - diffThresh) / diffRange);
+        const k = conflict * (inFaceBox ? 18 : 14);
+        const center = inFaceBox ? 0.47 : 0.5;
+        const sig = 1 / (1 + Math.exp(-k * (t - center)));
+        const s0 = 1 / (1 + Math.exp(k * center));
+        const s1 = 1 / (1 + Math.exp(-k * (1 - center)));
         const normSig = (sig - s0) / Math.max(1e-6, s1 - s0);
         w = t * (1 - conflict) + normSig * conflict;
       }
@@ -753,18 +756,30 @@ async function main() {
   for (let i = 0; i <= 10; i++) {
     hHead.push(await loadRGBA(path.join(headHDir, `h_${String(i).padStart(2, '0')}.webp`)));
   }
+  const onlyHLeft = process.argv.includes('--only-h-left');
+  const hMidL23TrueB = await loadMatteAlign('h_mid_l23_trueb_1796042372467.jpg', exactCentre, exactCentre);
   const hMidL23 = await loadMatteAlign('h_mid_l23_1796039552082.jpg', exactCentre, exactCentre);
   const hMidL34 = await loadMatteAlign('h_mid_l34_1796039539762.jpg', exactCentre, exactCentre);
   const hMidR67 = await loadMatteAlign('h_mid_r67_1796039538690.jpg', exactCentre, exactCentre);
   const hMidR89 = await loadMatteAlign('h_mid_r89_1796039573103.jpg', exactCentre, exactCentre);
 
-  // Lock stationary hoodie torso on the 4 new horizontal midpoint keyposes to match h_01..h_09
-  for (const m of [hMidL23, hMidL34, hMidR67, hMidR89]) lockHorizontalTorso(m, exactCentre);
+  // Lock stationary hoodie torso on the new horizontal midpoint keyposes to match h_01..h_09
+  for (const m of [hMidL23TrueB, hMidL23, hMidL34, hMidR67, hMidR89]) lockHorizontalTorso(m, exactCentre);
 
-  const hLeftKeys = [exactLeft, hHead[1], hHead[2], hMidL23, hHead[3], hMidL34, hHead[4], exactCentre];
+  const hLeftKeys = [exactLeft, hHead[1], hHead[2], hMidL23TrueB, hMidL23, hHead[3], hMidL34, hHead[4], exactCentre];
   const hRightKeys = [exactCentre, hHead[6], hMidR67, hHead[7], hHead[8], hMidR89, hHead[9], exactRight];
 
   const hLeft = await buildHalfPyramidFlow(hLeftKeys, HALF_STEPS + 1, true, 'H-Left', 0);
+  if (onlyHLeft) {
+    for (let i = 5; i < HALF_STEPS; i++) lockHorizontalTorso(hLeft[i], exactCentre);
+    hLeft[0] = exactLeft;
+    hLeft[HALF_STEPS] = exactCentre;
+    for (let i = 0; i <= HALF_STEPS; i++) {
+      await writeWebpSafe(hLeft[i], path.join(hOutDir, `h_${String(i).padStart(2, '0')}.webp`));
+    }
+    console.log('Wrote 26 clean left horizontal frames (h_00..h_25)!');
+    return;
+  }
   const hRight = await buildHalfPyramidFlow(hRightKeys, HALF_STEPS + 1, true, 'H-Right', hRightKeys.length - 2);
   const hAll = [...hLeft, ...hRight.slice(1)];
   // Lock torso only on interior frames (indices 5..45) so 0..4 and 46..50 transition seamlessly into exact ring poles!

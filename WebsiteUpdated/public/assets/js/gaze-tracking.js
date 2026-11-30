@@ -89,7 +89,7 @@
     const AXIS_SPRING_OMEGA = 26;
     const FRAME_TRACK_OMEGA = 20;
     const MOUSE_SMOOTH_OMEGA = 26;
-    const STRIP_ASSET_VER = '20261130dense7';
+    const STRIP_ASSET_VER = '20261130dense8';
 
     // --- Assets ----------------------------------------------------------------
     let spriteSheet = new Image();
