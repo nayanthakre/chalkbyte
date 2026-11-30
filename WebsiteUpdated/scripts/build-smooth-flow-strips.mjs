@@ -381,10 +381,10 @@ function pyramidHornSchunck(rgbaA, rgbaB, pinTorso = false) {
       v = nv;
     }
 
-    const reg = l >= 3 ? 550 : l === 2 ? 850 : 1300;
-    const blurR = l >= 3 ? 2 : l === 2 ? 3 : 4;
-    const warps = l >= 3 ? 6 : l === 2 ? 5 : 4;
-    const iters = l >= 3 ? 12 : l === 2 ? 10 : 8;
+    const reg = l >= 3 ? 320 : l === 2 ? 520 : 820;
+    const blurR = l >= 3 ? 2 : l === 2 ? 2 : 3;
+    const warps = l >= 3 ? 7 : l === 2 ? 6 : 5;
+    const iters = l >= 3 ? 14 : l === 2 ? 12 : 10;
 
     for (let warp = 0; warp < warps; warp++) {
       for (let iter = 0; iter < iters; iter++) {
@@ -624,7 +624,7 @@ function measureSharpness(rgba) {
   return sum / Math.max(1, cnt);
 }
 
-async function buildHalfPyramidFlow(keyposes, targetCount, pinTorso, label) {
+async function buildHalfPyramidFlow(keyposes, targetCount, pinTorso, label, unpinOuterIdx = -1) {
   const K = keyposes.length;
   console.log(`[${label}] computing C1 pyramid optical flow for ${K - 1} segments...`);
   const bled = keyposes.map((k) => makeEdgeBledRGBA(k, 24));
@@ -632,8 +632,9 @@ async function buildHalfPyramidFlow(keyposes, targetCount, pinTorso, label) {
   const segs = [];
   const segArc = [];
   for (let s = 0; s < K - 1; s++) {
-    const flowAB = pyramidHornSchunck(keyposes[s], keyposes[s + 1], pinTorso);
-    const flowBA = pyramidHornSchunck(keyposes[s + 1], keyposes[s], pinTorso);
+    const segPin = pinTorso && s !== unpinOuterIdx;
+    const flowAB = pyramidHornSchunck(keyposes[s], keyposes[s + 1], segPin);
+    const flowBA = pyramidHornSchunck(keyposes[s + 1], keyposes[s], segPin);
     segs.push({
       flowAB,
       flowBA,
@@ -699,25 +700,57 @@ async function main() {
   ensureDir(hOutDir);
   ensureDir(vOutDir);
 
-  const exactLeft = await loadRGBA(path.join(gazeDir, 'left.webp'));
+  const origPolesDir = path.join(artDir, 'scratch/orig_poles');
+  const framesDir = path.join(gazeDir, 'frames');
+
+  // Sync pristine circular poles so left/right/up/down transitions have ZERO scale/lighting pop
+  const exactLeft = await loadRGBA(path.join(origPolesDir, 'frame_000.webp'));
+  const exactRight = await loadRGBA(path.join(origPolesDir, 'frame_084.webp'));
+  const downRef = await loadRGBA(path.join(origPolesDir, 'frame_036.webp'));
+  const upClean = await loadRGBA(path.join(artDir, 'scratch/v_refs/up_clean_v2.webp'));
   const exactCentre = await loadRGBA(path.join(gazeDir, 'centre.webp'));
-  const exactRight = await loadRGBA(path.join(gazeDir, 'right.webp'));
-  const upClean = await loadRGBA(path.join(artDir, 'scratch/v_refs/up_clean.webp'));
-  const downRef = await loadRGBA(path.join(gazeDir, 'down.webp'));
 
-  // 1. HORIZONTAL STRIP
-  const hKeys = [];
-  for (let i = 0; i <= 10; i++) {
-    hKeys.push(await loadRGBA(path.join(headHDir, `h_${String(i).padStart(2, '0')}.webp`)));
+  // Write exact synced poles to both circular frames and top-level refs
+  fs.copyFileSync(path.join(origPolesDir, 'frame_000.webp'), path.join(framesDir, 'frame_000.webp'));
+  fs.copyFileSync(path.join(origPolesDir, 'frame_084.webp'), path.join(framesDir, 'frame_084.webp'));
+  fs.copyFileSync(path.join(origPolesDir, 'frame_036.webp'), path.join(framesDir, 'frame_036.webp'));
+  await writeWebpSafe(upClean, path.join(framesDir, 'frame_113.webp'));
+  fs.copyFileSync(path.join(origPolesDir, 'frame_000.webp'), path.join(gazeDir, 'left.webp'));
+  fs.copyFileSync(path.join(origPolesDir, 'frame_084.webp'), path.join(gazeDir, 'right.webp'));
+  fs.copyFileSync(path.join(origPolesDir, 'frame_036.webp'), path.join(gazeDir, 'down.webp'));
+  await writeWebpSafe(upClean, path.join(gazeDir, 'up.webp'));
+
+  // Helper to matte & torso-align generated white-bg midpoint JPGs
+  async function loadMatteAlign(filename, alignRef, bottomRef) {
+    const raw = await loadRGBA(path.join(artDir, filename));
+    matteWhiteBackground(raw);
+    const shift = findTorsoShift(raw, alignRef);
+    const aligned = shiftRGBA(raw, shift.dx, shift.dy);
+    alignBottomMask(aligned, bottomRef);
+    return aligned;
   }
-  hKeys[0] = exactLeft;
-  hKeys[5] = exactCentre;
-  hKeys[10] = exactRight;
 
-  const hLeft = await buildHalfPyramidFlow(hKeys.slice(0, 6), HALF_STEPS + 1, true, 'H-Left');
-  const hRight = await buildHalfPyramidFlow(hKeys.slice(5, 11), HALF_STEPS + 1, true, 'H-Right');
+  // 1. HORIZONTAL STRIP (15 dense keyposes -> 51 ultra-crisp, zero-blur frames)
+  const hHead = [];
+  for (let i = 0; i <= 10; i++) {
+    hHead.push(await loadRGBA(path.join(headHDir, `h_${String(i).padStart(2, '0')}.webp`)));
+  }
+  const hMidL23 = await loadMatteAlign('h_mid_l23_1796039552082.jpg', exactCentre, exactCentre);
+  const hMidL34 = await loadMatteAlign('h_mid_l34_1796039539762.jpg', exactCentre, exactCentre);
+  const hMidR67 = await loadMatteAlign('h_mid_r67_1796039538690.jpg', exactCentre, exactCentre);
+  const hMidR89 = await loadMatteAlign('h_mid_r89_1796039573103.jpg', exactCentre, exactCentre);
+
+  // Lock stationary hoodie torso on the 4 new horizontal midpoint keyposes to match h_01..h_09
+  for (const m of [hMidL23, hMidL34, hMidR67, hMidR89]) lockHorizontalTorso(m, exactCentre);
+
+  const hLeftKeys = [exactLeft, hHead[1], hHead[2], hMidL23, hHead[3], hMidL34, hHead[4], exactCentre];
+  const hRightKeys = [exactCentre, hHead[6], hMidR67, hHead[7], hHead[8], hMidR89, hHead[9], exactRight];
+
+  const hLeft = await buildHalfPyramidFlow(hLeftKeys, HALF_STEPS + 1, true, 'H-Left', 0);
+  const hRight = await buildHalfPyramidFlow(hRightKeys, HALF_STEPS + 1, true, 'H-Right', hRightKeys.length - 2);
   const hAll = [...hLeft, ...hRight.slice(1)];
-  for (let i = 1; i < hAll.length - 1; i++) {
+  // Lock torso only on interior frames (indices 5..45) so 0..4 and 46..50 transition seamlessly into exact ring poles!
+  for (let i = 5; i <= 45; i++) {
     if (i === HALF_STEPS) continue;
     lockHorizontalTorso(hAll[i], exactCentre);
   }
@@ -735,16 +768,16 @@ async function main() {
         count: 51,
         centerIndex: 25,
         pattern: 'h_XX.webp',
-        method: '11-keypose Pyramid Horn-Schunck C1 optical-flow bicubic warp + adaptive sharpness match + locked torso',
+        method: '15-keypose Pyramid Horn-Schunck C1 optical-flow bicubic warp + ring-synced poles',
         anchors: ['left.webp', 'centre.webp', 'right.webp']
       },
       null,
       2
     )
   );
-  console.log('Wrote 51 wave-free horizontal frames!');
+  console.log('Wrote 51 zero-blur ring-synced horizontal frames!');
 
-  // 2. VERTICAL STRIP
+  // 2. VERTICAL STRIP (10 matched keyposes -> 51 zero-eye-hole frames)
   const vGenSpecs = [
     { name: 'v_up_82', file: 'v_up_82_1796034202088.jpg', alignRef: upClean, bottomRef: upClean },
     { name: 'v_up_75', file: 'v_up_75_1796034048728.jpg', alignRef: upClean, bottomRef: exactCentre },
@@ -756,12 +789,7 @@ async function main() {
   ];
   const vClean = {};
   for (const spec of vGenSpecs) {
-    const raw = await loadRGBA(path.join(artDir, spec.file));
-    matteWhiteBackground(raw);
-    const shift = findTorsoShift(raw, spec.alignRef);
-    const aligned = shiftRGBA(raw, shift.dx, shift.dy);
-    alignBottomMask(aligned, spec.bottomRef);
-    vClean[spec.name] = aligned;
+    vClean[spec.name] = await loadMatteAlign(spec.file, spec.alignRef, spec.bottomRef);
   }
 
   const vUpKeys = [upClean, vClean.v_up_82, vClean.v_up_75, vClean.v_up_50, vClean.v_up_25, exactCentre];

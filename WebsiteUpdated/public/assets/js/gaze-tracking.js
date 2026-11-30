@@ -66,29 +66,30 @@
     const SPRITE_CELL_SIZE = 320;
     const IDLE_TIMEOUT_MS = 1400;
 
-    const CENTER_RADIUS_ENTER = 36;
-    const CENTER_RADIUS_EXIT = 52;
+    const CENTER_RADIUS_ENTER = 42;
+    const CENTER_RADIUS_EXIT = 60;
     const HEAD_TOP_RATIO = 0.08;
     const HEAD_CHIN_RATIO = 0.56;
     const HEAD_CENTER_Y_RATIO = 0.34;
     const DOWNWARD_PITCH_SCALE = 0.78;
 
     // Pitch / yaw hysteresis for strip ↔ ring
-    const PITCH_ENTER_STRIP = 0.22;   // enter horizontal when |pitch| below this
-    const PITCH_EXIT_STRIP = 0.40;    // leave horizontal only when |pitch| above this
+    const PITCH_ENTER_STRIP = 0.24;   // enter horizontal when |pitch| below this
+    const PITCH_EXIT_STRIP = 0.42;    // leave horizontal only when |pitch| above this
     const YAW_ENTER_VSTRIP = 0.22;    // enter vertical when |yaw| below this
-    const YAW_EXIT_VSTRIP = 0.40;
-    const INNER_FACE_HALF_W = 125;
+    const YAW_EXIT_VSTRIP = 0.36;
+    const INNER_FACE_HALF_W = 135;
+    const OUTER_RING_LOCK_RATIO = 0.94; // beyond this radius, circular 360° ring owns perimeter sweeps
 
     // Dense strips (Option B): 51 frames each — circle-like smoothness on axes
     const H_STRIP_COUNT = 51;         // h_00 … h_50 (left → centre → right)
     const H_STRIP_CENTER = 25;
     const V_STRIP_COUNT = 51;         // v_00 … v_50 (up → centre → down)
     const V_STRIP_CENTER = 25;
-    const AXIS_SPRING_OMEGA = 28;
-    const FRAME_TRACK_OMEGA = 22;
-    const MOUSE_SMOOTH_OMEGA = 28;
-    const STRIP_ASSET_VER = '20261130dense6';
+    const AXIS_SPRING_OMEGA = 26;
+    const FRAME_TRACK_OMEGA = 20;
+    const MOUSE_SMOOTH_OMEGA = 26;
+    const STRIP_ASSET_VER = '20261130dense7';
 
     // --- Assets ----------------------------------------------------------------
     let spriteSheet = new Image();
@@ -233,9 +234,11 @@
     };
     spriteSheet.src = spriteSheetSrc;
 
+    const POLE_FRAMES = new Set([0, 36, 84, 113]);
     for (let i = 0; i < TOTAL_FRAMES; i++) {
         const img = new Image();
-        img.src = `${framesDir}/frame_${String(i).padStart(3, '0')}.webp`;
+        const verSuffix = POLE_FRAMES.has(i) ? `?v=${STRIP_ASSET_VER}` : '';
+        img.src = `${framesDir}/frame_${String(i).padStart(3, '0')}.webp${verSuffix}`;
         const commit = () => {
             frameCache[i] = img;
             framesLoadedCount++;
@@ -301,43 +304,55 @@
 
     /**
      * Pitch-aware horizontal strip decision with hysteresis.
+     * Owns inner left↔centre↔right sweeps; yields outer perimeter sweeps to the 143-frame ring.
      */
-    function shouldUseHorizontalStrip(normPitch, absDx, absVy, absVx, speed) {
+    function shouldUseHorizontalStrip(normPitch, absDx, absVy, absVx, speed, dist, sideFull) {
         const absPitch = Math.abs(normPitch);
+        const outerRing = dist > sideFull * OUTER_RING_LOCK_RATIO;
 
         if (inVerticalMode) return false;
 
         if (inHorizontalMode) {
+            // If cursor drifted out beyond perimeter AND is moving vertically along the side, hand off smoothly to ring
+            if (outerRing && absPitch > 0.16 && (absVy > absVx * 0.9 || absPitch > 0.28)) return false;
             if (absPitch <= PITCH_EXIT_STRIP) return true;
-            if (absDx <= INNER_FACE_HALF_W && absPitch <= PITCH_EXIT_STRIP + 0.12) return true;
+            if (absDx <= INNER_FACE_HALF_W && absPitch <= PITCH_EXIT_STRIP + 0.14) return true;
             if (speed > 30 && absVy > absVx * 1.05 && absPitch > PITCH_EXIT_STRIP) return false;
             return absPitch <= PITCH_EXIT_STRIP + 0.05;
         }
 
+        // Do not yank outer perimeter sweeps (left/right side up-down) off the 360° ring
+        if (outerRing) return false;
         if (absPitch > PITCH_ENTER_STRIP) return false;
-        if (speed > 18 && absVx > absVy * 1.8) return true;
-        return absDx <= INNER_FACE_HALF_W && absPitch <= PITCH_ENTER_STRIP;
+        if (absDx <= INNER_FACE_HALF_W && absPitch <= PITCH_ENTER_STRIP) return true;
+        return speed > 18 && absVx > absVy * 1.8;
     }
 
     /**
-     * Yaw-aware vertical strip decision with hysteresis (up/down dense path).
+     * Yaw-aware vertical strip decision with hysteresis (up↔centre↔down dense path).
+     * Owns inner vertical sweeps; yields outer top-navbar / bottom sweeps to the 143-frame ring.
      */
-    function shouldUseVerticalStrip(normYaw, absPitch, absDx, absVy, absVx, speed) {
+    function shouldUseVerticalStrip(normYaw, absPitch, absDx, absVy, absVx, speed, dist, sideFull) {
         const absYaw = Math.abs(normYaw);
+        const outerRing = dist > sideFull * OUTER_RING_LOCK_RATIO;
 
         if (inHorizontalMode) return false;
 
         if (inVerticalMode) {
+            // If cursor is out at top navbar or bottom edge and sweeping horizontally, hand off smoothly to ring
+            if (outerRing && absYaw > 0.16 && (absVx > absVy * 0.9 || absYaw > 0.26)) return false;
             if (absYaw <= YAW_EXIT_VSTRIP) return true;
-            if (absPitch >= 0.2 && absYaw <= YAW_EXIT_VSTRIP + 0.12) return true;
+            if (absPitch >= 0.2 && absYaw <= YAW_EXIT_VSTRIP + 0.10) return true;
             if (speed > 30 && absVx > absVy * 1.05 && absYaw > YAW_EXIT_VSTRIP) return false;
-            return absYaw <= YAW_EXIT_VSTRIP + 0.05;
+            return absYaw <= YAW_EXIT_VSTRIP + 0.04;
         }
 
+        // Do not yank outer top/bottom horizontal sweeps off the 360° ring
+        if (outerRing) return false;
         if (absYaw > YAW_ENTER_VSTRIP) return false;
         if (absPitch < 0.18) return false;
-        if (speed > 18 && absVy > absVx * 1.8) return true;
-        return absDx <= INNER_FACE_HALF_W * 0.85 && absPitch >= 0.18;
+        if (absDx <= INNER_FACE_HALF_W * 0.85 && absPitch >= 0.18) return true;
+        return speed > 18 && absVy > absVx * 1.8;
     }
 
     function blitOffscreen() {
@@ -610,14 +625,15 @@
         return diff;
     }
 
-    function seedCircularFromStrip(targetAngularFrame, fallbackFrame) {
-        // Adopt diagonal target directly — avoid animating through mismatched mid-ring frames
-        if (typeof targetAngularFrame === 'number' && Number.isFinite(targetAngularFrame)) {
-            currentFrame = targetAngularFrame;
+    function seedCircularFromStrip(targetAngularFrame, poleFrame) {
+        // Start from the matched circular pole (0, 36, 84, 113) so the ring glides smoothly
+        // out of left/right/up/down instead of teleporting directly to targetAngularFrame.
+        if (typeof poleFrame === 'number' && Number.isFinite(poleFrame)) {
+            currentFrame = poleFrame;
             return;
         }
-        if (typeof fallbackFrame === 'number' && Number.isFinite(fallbackFrame)) {
-            currentFrame = fallbackFrame;
+        if (typeof targetAngularFrame === 'number' && Number.isFinite(targetAngularFrame)) {
+            currentFrame = targetAngularFrame;
         }
     }
 
@@ -745,7 +761,7 @@
             } else {
                 drawHorizontalFrame(currentHFrame);
             }
-        } else if (shouldUseHorizontalStrip(normPitch, absDx, absVy, absVx, speed)) {
+        } else if (shouldUseHorizontalStrip(normPitch, absDx, absVy, absVx, speed, dist, sideFull)) {
             inHorizontalMode = true;
             inVerticalMode = false;
             inCenterMode = false;
@@ -769,7 +785,7 @@
             currentVFrame = pitchAmountToVFrame(pitchAmount);
 
             drawHorizontalFrame(currentHFrame);
-        } else if (shouldUseVerticalStrip(normYaw, absPitch, absDx, absVy, absVx, speed)) {
+        } else if (shouldUseVerticalStrip(normYaw, absPitch, absDx, absVy, absVx, speed, dist, sideFull)) {
             inVerticalMode = true;
             inHorizontalMode = false;
             inCenterMode = false;
