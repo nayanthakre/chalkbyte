@@ -1,0 +1,11 @@
+{
+  "count": 51,
+  "centerIndex": 25,
+  "pattern": "v_XX.webp",
+  "method": "10-keypose Pyramid Horn-Schunck C1 optical-flow bicubic warp + adaptive sharpness match",
+  "anchors": [
+    "up.webp",
+    "centre.webp",
+    "down.webp"
+  ]
+}

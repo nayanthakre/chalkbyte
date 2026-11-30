@@ -1,19 +1,11 @@
 {
-  "count": 11,
-  "centerIndex": 5,
+  "count": 51,
+  "centerIndex": 25,
   "pattern": "h_XX.webp",
-  "arcPositions": [
-    -1,
-    -0.8295,
-    -0.6364,
-    -0.3409,
-    -0.0795,
-    0,
-    0.0941,
-    0.3882,
-    0.5882,
-    0.8471,
-    1
-  ],
-  "note": "11-frame reference-matched horizontal strip with locked original hoodie/torso and matched chestnut hair."
+  "method": "11-keypose Pyramid Horn-Schunck C1 optical-flow bicubic warp + adaptive sharpness match + locked torso",
+  "anchors": [
+    "left.webp",
+    "centre.webp",
+    "right.webp"
+  ]
 }

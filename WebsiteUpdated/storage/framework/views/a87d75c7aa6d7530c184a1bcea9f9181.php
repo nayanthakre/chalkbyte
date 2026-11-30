@@ -106,6 +106,7 @@
                              data-spritesheet="<?php echo e(asset('assets/images/gaze/spritesheet.webp')); ?>?v=<?php echo e(time()); ?>"
                              data-frames-dir="<?php echo e(asset('assets/images/gaze/frames')); ?>"
                              data-horizontal-dir="<?php echo e(asset('assets/images/gaze/horizontal')); ?>"
+                             data-vertical-dir="<?php echo e(asset('assets/images/gaze/vertical')); ?>"
                              data-total-frames="144"
                              aria-label="Interactive character">
 

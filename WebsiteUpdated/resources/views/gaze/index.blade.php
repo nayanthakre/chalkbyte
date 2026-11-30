@@ -109,6 +109,7 @@
                              data-spritesheet="{{ asset('assets/images/gaze/spritesheet.webp') }}?v={{ time() }}"
                              data-frames-dir="{{ asset('assets/images/gaze/frames') }}"
                              data-horizontal-dir="{{ asset('assets/images/gaze/horizontal') }}"
+                             data-vertical-dir="{{ asset('assets/images/gaze/vertical') }}"
                              data-total-frames="144"
                              aria-label="Interactive character">
 

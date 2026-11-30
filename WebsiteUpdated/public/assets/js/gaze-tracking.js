@@ -3,11 +3,12 @@
  *
  * Single coherent control model:
  *  - Smoothed mouse → polar (angle, radius) around the head
- *  - Near-equator yaw uses the horizontal strip (matches centre hoodie family)
- *  - Off-equator uses the 143-frame circular track
- *  - Strong pitch hysteresis prevents strip↔ring thrashing (diagonal jump fix)
- *  - Same-family adjacent draws only; no cross-family crossfades (ghosting/blur fix)
- *  - Equator ring endpoints (frame_000 / frame_084) are locked to h_00 / h_10
+ *  - Near-equator yaw → dense 51-frame horizontal strip (left↔right)
+ *  - Near-meridian pitch → dense 51-frame vertical strip (up↔down)
+ *  - Diagonals → 143-frame circular track
+ *  - Pitch/yaw hysteresis prevents strip↔ring thrashing
+ *  - Single opaque frame draws only (no alpha blend / ghosting)
+ *  - Equator ends: frame_000 / frame_084 ↔ h_00 / h_50
  */
 
 (() => {
@@ -72,18 +73,22 @@
     const HEAD_CENTER_Y_RATIO = 0.34;
     const DOWNWARD_PITCH_SCALE = 0.78;
 
-    // Pitch hysteresis for strip ↔ ring (normalized |dy|/sideFull)
+    // Pitch / yaw hysteresis for strip ↔ ring
     const PITCH_ENTER_STRIP = 0.22;   // enter horizontal when |pitch| below this
-    const PITCH_EXIT_STRIP = 0.38;    // leave horizontal only when |pitch| above this
+    const PITCH_EXIT_STRIP = 0.40;    // leave horizontal only when |pitch| above this
+    const YAW_ENTER_VSTRIP = 0.22;    // enter vertical when |yaw| below this
+    const YAW_EXIT_VSTRIP = 0.40;
     const INNER_FACE_HALF_W = 125;
 
-    const H_STRIP_COUNT = 11;
-    const H_STRIP_CENTER = 5;
-    const H_ARC_POSITIONS = [-1, -0.8295, -0.6364, -0.3409, -0.0795, 0, 0.0941, 0.3882, 0.5882, 0.8471, 1];
-    const HORIZONTAL_SPRING_OMEGA = 26;
+    // Dense strips (Option B): 51 frames each — circle-like smoothness on axes
+    const H_STRIP_COUNT = 51;         // h_00 … h_50 (left → centre → right)
+    const H_STRIP_CENTER = 25;
+    const V_STRIP_COUNT = 51;         // v_00 … v_50 (up → centre → down)
+    const V_STRIP_CENTER = 25;
+    const AXIS_SPRING_OMEGA = 28;
     const FRAME_TRACK_OMEGA = 22;
     const MOUSE_SMOOTH_OMEGA = 28;
-    const HORIZONTAL_ASSET_VER = '20261130a';
+    const STRIP_ASSET_VER = '20261130dense6';
 
     // --- Assets ----------------------------------------------------------------
     let spriteSheet = new Image();
@@ -95,8 +100,11 @@
     const framesDir = stage.getAttribute('data-frames-dir') || '/assets/images/gaze/frames';
 
     const horizontalDir = stage.getAttribute('data-horizontal-dir') || '/assets/images/gaze/horizontal';
+    const verticalDir = stage.getAttribute('data-vertical-dir') || '/assets/images/gaze/vertical';
     const horizontalCache = new Array(H_STRIP_COUNT);
+    const verticalCache = new Array(V_STRIP_COUNT);
     let horizontalLoaded = 0;
+    let verticalLoaded = 0;
 
     const defaultFrames = {
         centre: '/assets/images/gaze/centre.webp',
@@ -130,11 +138,12 @@
     const centerFrameImg = keyPoseImages.centre;
 
     function hidePosterFallback() {
-        if (posterFallback && posterFallback.style.display !== 'none') {
+        // Hide immediately — fading poster under canvas causes a second visible face
+        if (posterFallback) {
             posterFallback.style.opacity = '0';
-            setTimeout(() => {
-                if (posterFallback) posterFallback.style.display = 'none';
-            }, 200);
+            posterFallback.style.visibility = 'hidden';
+            posterFallback.style.pointerEvents = 'none';
+            posterFallback.style.display = 'none';
         }
     }
 
@@ -187,6 +196,12 @@
     let currentHFrame = H_STRIP_CENTER;
     let prevHFrame = H_STRIP_CENTER;
 
+    let pitchAmount = 0; // -1 up … 0 centre … +1 down
+    let pitchVel = 0;
+    let targetPitchAmount = 0;
+    let currentVFrame = V_STRIP_CENTER;
+    let prevVFrame = V_STRIP_CENTER;
+
     let smoothMouseX = 0;
     let smoothMouseY = 0;
     let destMouseX = 0;
@@ -196,6 +211,7 @@
     let lastDrawnKey = '';
     let lastLoopTime = performance.now();
     let inHorizontalMode = false;
+    let inVerticalMode = false;
     let inCenterMode = true;
     let smoothVelX = 0;
     let smoothVelY = 0;
@@ -233,10 +249,24 @@
 
     for (let i = 0; i < H_STRIP_COUNT; i++) {
         const img = new Image();
-        img.src = `${horizontalDir}/h_${String(i).padStart(2, '0')}.webp?v=${HORIZONTAL_ASSET_VER}`;
+        img.src = `${horizontalDir}/h_${String(i).padStart(2, '0')}.webp?v=${STRIP_ASSET_VER}`;
         const commit = () => {
             horizontalCache[i] = img;
             horizontalLoaded++;
+        };
+        if (typeof img.decode === 'function') {
+            img.decode().then(commit).catch(commit);
+        } else {
+            img.onload = commit;
+        }
+    }
+
+    for (let i = 0; i < V_STRIP_COUNT; i++) {
+        const img = new Image();
+        img.src = `${verticalDir}/v_${String(i).padStart(2, '0')}.webp?v=${STRIP_ASSET_VER}`;
+        const commit = () => {
+            verticalCache[i] = img;
+            verticalLoaded++;
         };
         if (typeof img.decode === 'function') {
             img.decode().then(commit).catch(commit);
@@ -249,18 +279,20 @@
         return Math.min(260, Math.max(170, window.innerWidth * 0.18));
     }
 
-    function sideAmountToHFrame(amount) {
+    // Linear map: -1 → 0, 0 → center, +1 → last (dense 51-frame strips)
+    function amountToStripFrame(amount, count, centerIndex) {
         const a = Math.max(-1, Math.min(1, amount));
-        for (let i = 0; i < H_ARC_POSITIONS.length - 1; i++) {
-            const p0 = H_ARC_POSITIONS[i];
-            const p1 = H_ARC_POSITIONS[i + 1];
-            if (a >= p0 && a <= p1) {
-                const span = p1 - p0;
-                const t = span > 1e-6 ? (a - p0) / span : 0;
-                return i + t;
-            }
-        }
-        return a < 0 ? 0 : H_STRIP_COUNT - 1;
+        if (a <= 0) return centerIndex + a * centerIndex;
+        return centerIndex + a * (count - 1 - centerIndex);
+    }
+
+    function sideAmountToHFrame(amount) {
+        return amountToStripFrame(amount, H_STRIP_COUNT, H_STRIP_CENTER);
+    }
+
+    function pitchAmountToVFrame(amount) {
+        // amount: -1 up … 0 centre … +1 down
+        return amountToStripFrame(amount, V_STRIP_COUNT, V_STRIP_CENTER);
     }
 
     function isReadyImage(img) {
@@ -268,103 +300,90 @@
     }
 
     /**
-     * Pitch-aware strip decision with hysteresis.
-     * Staying on the strip while |pitch| is moderate prevents left→up-left hard cuts.
+     * Pitch-aware horizontal strip decision with hysteresis.
      */
-    function shouldUseHorizontalStrip(normPitch, dx, absDx, absVy, absVx, speed) {
+    function shouldUseHorizontalStrip(normPitch, absDx, absVy, absVx, speed) {
         const absPitch = Math.abs(normPitch);
 
+        if (inVerticalMode) return false;
+
         if (inHorizontalMode) {
-            // Hold strip until pitch clearly leaves the equator band
             if (absPitch <= PITCH_EXIT_STRIP) return true;
-            // Still hold across the inner face so slight vertical jitter won't drop to ring
             if (absDx <= INNER_FACE_HALF_W && absPitch <= PITCH_EXIT_STRIP + 0.12) return true;
-            // Vertical orbit / diagonal intent: release
             if (speed > 30 && absVy > absVx * 1.05 && absPitch > PITCH_EXIT_STRIP) return false;
             return absPitch <= PITCH_EXIT_STRIP + 0.05;
         }
 
-        // Enter strip only on a clear near-equator horizontal intent
         if (absPitch > PITCH_ENTER_STRIP) return false;
         if (speed > 18 && absVx > absVy * 1.8) return true;
         return absDx <= INNER_FACE_HALF_W && absPitch <= PITCH_ENTER_STRIP;
     }
 
     /**
-     * Same-family adjacent draw.
-     * Dominant frame stays fully opaque; neighbor only contributes a light overlay
-     * in the middle of the transition — enough to hide stepping without double outlines.
+     * Yaw-aware vertical strip decision with hysteresis (up/down dense path).
      */
-    function drawAdjacentPair(imgA, imgB, frac) {
-        if (!isReadyImage(imgA) && !isReadyImage(imgB)) return false;
+    function shouldUseVerticalStrip(normYaw, absPitch, absDx, absVy, absVx, speed) {
+        const absYaw = Math.abs(normYaw);
 
-        const f = Math.max(0, Math.min(1, frac));
-        if (!isReadyImage(imgB) || f <= 0.08) {
-            offCtx.globalAlpha = 1;
-            offCtx.drawImage(imgA, 0, 0, LOGIC_SIZE, LOGIC_SIZE);
-            return true;
-        }
-        if (!isReadyImage(imgA) || f >= 0.92) {
-            offCtx.globalAlpha = 1;
-            offCtx.drawImage(imgB, 0, 0, LOGIC_SIZE, LOGIC_SIZE);
-            return true;
+        if (inHorizontalMode) return false;
+
+        if (inVerticalMode) {
+            if (absYaw <= YAW_EXIT_VSTRIP) return true;
+            if (absPitch >= 0.2 && absYaw <= YAW_EXIT_VSTRIP + 0.12) return true;
+            if (speed > 30 && absVx > absVy * 1.05 && absYaw > YAW_EXIT_VSTRIP) return false;
+            return absYaw <= YAW_EXIT_VSTRIP + 0.05;
         }
 
-        // Pick dominant base; overlay neighbor with capped alpha (avoids ghost eyes)
-        if (f < 0.5) {
-            offCtx.globalAlpha = 1;
-            offCtx.drawImage(imgA, 0, 0, LOGIC_SIZE, LOGIC_SIZE);
-            const overlay = Math.min(0.28, f * 0.55);
-            if (overlay > 0.02) {
-                offCtx.globalAlpha = overlay;
-                offCtx.drawImage(imgB, 0, 0, LOGIC_SIZE, LOGIC_SIZE);
-            }
-        } else {
-            offCtx.globalAlpha = 1;
-            offCtx.drawImage(imgB, 0, 0, LOGIC_SIZE, LOGIC_SIZE);
-            const overlay = Math.min(0.28, (1 - f) * 0.55);
-            if (overlay > 0.02) {
-                offCtx.globalAlpha = overlay;
-                offCtx.drawImage(imgA, 0, 0, LOGIC_SIZE, LOGIC_SIZE);
-            }
-        }
-        offCtx.globalAlpha = 1;
-        return true;
+        if (absYaw > YAW_ENTER_VSTRIP) return false;
+        if (absPitch < 0.18) return false;
+        if (speed > 18 && absVy > absVx * 1.8) return true;
+        return absDx <= INNER_FACE_HALF_W * 0.85 && absPitch >= 0.18;
     }
 
     function blitOffscreen() {
         syncCanvasResolution();
-        ctx.clearRect(0, 0, LOGIC_SIZE, LOGIC_SIZE);
+        // Clear full backing store (not just logical space) so no prior pose remains
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'copy';
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.restore();
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
         ctx.drawImage(offCanvas, 0, 0, LOGIC_SIZE, LOGIC_SIZE);
         hidePosterFallback();
     }
 
+    function clearOffscreen() {
+        offCtx.save();
+        offCtx.setTransform(1, 0, 0, 1, 0, 0);
+        offCtx.globalCompositeOperation = 'copy';
+        offCtx.clearRect(0, 0, offCanvas.width, offCanvas.height);
+        offCtx.restore();
+        offCtx.globalAlpha = 1;
+        offCtx.globalCompositeOperation = 'source-over';
+    }
+
+    /** ONE opaque strip frame — never alpha-stack (prevents overlapping faces). */
     function drawHorizontalFrame(frameIndex) {
         const clamped = Math.max(0, Math.min(H_STRIP_COUNT - 1, frameIndex));
-        const idxA = Math.floor(clamped);
-        const idxB = Math.min(H_STRIP_COUNT - 1, idxA + 1);
-        const frac = clamped - idxA;
-
-        // Quantize cache key finely so light blends still refresh, but skip identical draws
-        const cacheKey = 'hstrip_' + (Math.round(clamped * 12) / 12).toFixed(3);
+        const idx = Math.round(clamped);
+        const cacheKey = 'hstrip_' + idx;
         if (cacheKey === lastDrawnKey) return;
 
-        offCtx.clearRect(0, 0, LOGIC_SIZE, LOGIC_SIZE);
-        offCtx.globalAlpha = 1;
-
-        const imgA = isReadyImage(horizontalCache[idxA]) ? horizontalCache[idxA] : null;
-        const imgB = isReadyImage(horizontalCache[idxB]) ? horizontalCache[idxB] : null;
-
+        clearOffscreen();
         let drawn = false;
-        if (imgA || imgB) {
-            drawn = drawAdjacentPair(imgA || imgB, imgB || imgA, imgA && imgB ? frac : 0);
-        } else if (idxA === H_STRIP_CENTER && isReadyImage(centerFrameImg)) {
+        if (isReadyImage(horizontalCache[idx])) {
+            offCtx.drawImage(horizontalCache[idx], 0, 0, LOGIC_SIZE, LOGIC_SIZE);
+            drawn = true;
+        } else if (idx === H_STRIP_CENTER && isReadyImage(centerFrameImg)) {
             offCtx.drawImage(centerFrameImg, 0, 0, LOGIC_SIZE, LOGIC_SIZE);
             drawn = true;
-        } else if (idxA < H_STRIP_CENTER && isReadyImage(keyPoseImages.left)) {
+        } else if (idx < H_STRIP_CENTER && isReadyImage(keyPoseImages.left)) {
             offCtx.drawImage(keyPoseImages.left, 0, 0, LOGIC_SIZE, LOGIC_SIZE);
             drawn = true;
-        } else if (idxA > H_STRIP_CENTER && isReadyImage(keyPoseImages.right)) {
+        } else if (idx > H_STRIP_CENTER && isReadyImage(keyPoseImages.right)) {
             offCtx.drawImage(keyPoseImages.right, 0, 0, LOGIC_SIZE, LOGIC_SIZE);
             drawn = true;
         }
@@ -372,7 +391,36 @@
         if (drawn) {
             blitOffscreen();
             lastDrawnKey = cacheKey;
-            currentPoseKey = Math.abs(clamped - H_STRIP_CENTER) < 0.35 ? 'centre' : 'horizontal';
+            currentPoseKey = idx === H_STRIP_CENTER ? 'centre' : 'horizontal';
+        }
+    }
+
+    function drawVerticalFrame(frameIndex) {
+        const clamped = Math.max(0, Math.min(V_STRIP_COUNT - 1, frameIndex));
+        const idx = Math.round(clamped);
+        const cacheKey = 'vstrip_' + idx;
+        if (cacheKey === lastDrawnKey) return;
+
+        clearOffscreen();
+        let drawn = false;
+        if (isReadyImage(verticalCache[idx])) {
+            offCtx.drawImage(verticalCache[idx], 0, 0, LOGIC_SIZE, LOGIC_SIZE);
+            drawn = true;
+        } else if (idx === V_STRIP_CENTER && isReadyImage(centerFrameImg)) {
+            offCtx.drawImage(centerFrameImg, 0, 0, LOGIC_SIZE, LOGIC_SIZE);
+            drawn = true;
+        } else if (idx < V_STRIP_CENTER && isReadyImage(keyPoseImages.up)) {
+            offCtx.drawImage(keyPoseImages.up, 0, 0, LOGIC_SIZE, LOGIC_SIZE);
+            drawn = true;
+        } else if (idx > V_STRIP_CENTER && isReadyImage(keyPoseImages.down)) {
+            offCtx.drawImage(keyPoseImages.down, 0, 0, LOGIC_SIZE, LOGIC_SIZE);
+            drawn = true;
+        }
+
+        if (drawn) {
+            blitOffscreen();
+            lastDrawnKey = cacheKey;
+            currentPoseKey = idx === V_STRIP_CENTER ? 'centre' : 'vertical';
         }
     }
 
@@ -391,8 +439,13 @@
         }
         if (cacheKey === lastDrawnKey) return;
 
-        offCtx.clearRect(0, 0, LOGIC_SIZE, LOGIC_SIZE);
+        offCtx.save();
+        offCtx.setTransform(1, 0, 0, 1, 0, 0);
+        offCtx.globalCompositeOperation = 'copy';
+        offCtx.clearRect(0, 0, offCanvas.width, offCanvas.height);
+        offCtx.restore();
         offCtx.globalAlpha = 1;
+        offCtx.globalCompositeOperation = 'source-over';
         let drawn = false;
 
         if (poseKey === 'centre') {
@@ -471,12 +524,18 @@
         hasUserMovedMouse = false;
         isMouseActive = false;
         inHorizontalMode = false;
+        inVerticalMode = false;
         inCenterMode = true;
         sideAmount = 0;
         sideVel = 0;
         targetSideAmount = 0;
         currentHFrame = H_STRIP_CENTER;
         prevHFrame = H_STRIP_CENTER;
+        pitchAmount = 0;
+        pitchVel = 0;
+        targetPitchAmount = 0;
+        currentVFrame = V_STRIP_CENTER;
+        prevVFrame = V_STRIP_CENTER;
         smoothMouseX = center.x;
         smoothMouseY = center.y;
         destMouseX = center.x;
@@ -551,16 +610,15 @@
         return diff;
     }
 
-    function seedCircularFromHorizontal(targetAngularFrame) {
-        // Prefer adopting the diagonal/vertical target directly when pitch has clearly
-        // left the equator. Animating 0→132 through mismatched mid-ring frames caused
-        // the visible hoodie/hair pop (Family A strip → Family B ring neighbors).
+    function seedCircularFromStrip(targetAngularFrame, fallbackFrame) {
+        // Adopt diagonal target directly — avoid animating through mismatched mid-ring frames
         if (typeof targetAngularFrame === 'number' && Number.isFinite(targetAngularFrame)) {
             currentFrame = targetAngularFrame;
             return;
         }
-        if (sideAmount < -0.05) currentFrame = 0;
-        else if (sideAmount > 0.05) currentFrame = 84;
+        if (typeof fallbackFrame === 'number' && Number.isFinite(fallbackFrame)) {
+            currentFrame = fallbackFrame;
+        }
     }
 
     function loop(now) {
@@ -647,32 +705,53 @@
             inCenterMode ||
             ((isIdle || !isMouseActive) && dist < CENTER_RADIUS_ENTER);
 
+        const effectiveDy = dy > 0 ? dy * DOWNWARD_PITCH_SCALE : dy;
+        const normYaw = dx / sideFull;
+        const absPitch = Math.abs(normPitch);
+
         if (settleToCenter) {
             inHorizontalMode = false;
-            const sprung = criticallyDamped(sideAmount, sideVel, 0, 14, dt);
-            sideAmount = sprung.value;
-            sideVel = sprung.velocity;
+            inVerticalMode = false;
+
+            const sprungH = criticallyDamped(sideAmount, sideVel, 0, 14, dt);
+            sideAmount = sprungH.value;
+            sideVel = sprungH.velocity;
             currentHFrame = sideAmountToHFrame(sideAmount);
             prevHFrame = currentHFrame;
 
-            if (Math.abs(sideAmount) < 0.02 && Math.abs(sideVel) < 0.04) {
+            const sprungV = criticallyDamped(pitchAmount, pitchVel, 0, 14, dt);
+            pitchAmount = sprungV.value;
+            pitchVel = sprungV.velocity;
+            currentVFrame = pitchAmountToVFrame(pitchAmount);
+            prevVFrame = currentVFrame;
+
+            const hSettled = Math.abs(sideAmount) < 0.02 && Math.abs(sideVel) < 0.04;
+            const vSettled = Math.abs(pitchAmount) < 0.02 && Math.abs(pitchVel) < 0.04;
+
+            if (hSettled && vSettled) {
                 sideAmount = 0;
                 sideVel = 0;
                 currentHFrame = H_STRIP_CENTER;
                 prevHFrame = H_STRIP_CENTER;
+                pitchAmount = 0;
+                pitchVel = 0;
+                currentVFrame = V_STRIP_CENTER;
+                prevVFrame = V_STRIP_CENTER;
                 inCenterMode = true;
                 currentPoseKey = 'centre';
                 drawPose('centre');
+            } else if (Math.abs(pitchAmount) > Math.abs(sideAmount)) {
+                drawVerticalFrame(currentVFrame);
             } else {
                 drawHorizontalFrame(currentHFrame);
             }
-        } else if (shouldUseHorizontalStrip(normPitch, dx, absDx, absVy, absVx, speed)) {
-            const wasHorizontal = inHorizontalMode;
+        } else if (shouldUseHorizontalStrip(normPitch, absDx, absVy, absVx, speed)) {
             inHorizontalMode = true;
+            inVerticalMode = false;
             inCenterMode = false;
             targetSideAmount = Math.max(-1, Math.min(1, dx / sideFull));
 
-            const sprung = criticallyDamped(sideAmount, sideVel, targetSideAmount, HORIZONTAL_SPRING_OMEGA, dt);
+            const sprung = criticallyDamped(sideAmount, sideVel, targetSideAmount, AXIS_SPRING_OMEGA, dt);
             sideAmount = Math.max(-1, Math.min(1, sprung.value));
             sideVel = sprung.velocity;
 
@@ -683,36 +762,68 @@
             if (sideAmount < -0.02) currentFrame = 0;
             else if (sideAmount > 0.02) currentFrame = 84;
 
-            if (!wasHorizontal) {
-                // Entering strip from ring: snap side from current yaw cos for continuity
-                // (sideAmount already from spring toward dx — good enough)
-            }
+            // Ease vertical state toward centre while on H strip
+            const sprungV = criticallyDamped(pitchAmount, pitchVel, 0, 18, dt);
+            pitchAmount = sprungV.value;
+            pitchVel = sprungV.velocity;
+            currentVFrame = pitchAmountToVFrame(pitchAmount);
 
             drawHorizontalFrame(currentHFrame);
+        } else if (shouldUseVerticalStrip(normYaw, absPitch, absDx, absVy, absVx, speed)) {
+            inVerticalMode = true;
+            inHorizontalMode = false;
+            inCenterMode = false;
+            targetPitchAmount = Math.max(-1, Math.min(1, effectiveDy / sideFull));
+
+            const sprung = criticallyDamped(pitchAmount, pitchVel, targetPitchAmount, AXIS_SPRING_OMEGA, dt);
+            pitchAmount = Math.max(-1, Math.min(1, sprung.value));
+            pitchVel = sprung.velocity;
+
+            currentVFrame = pitchAmountToVFrame(pitchAmount);
+            prevVFrame = currentVFrame;
+
+            // Sync ring to up/down poles for clean diagonal exit
+            if (pitchAmount < -0.02) currentFrame = 113;
+            else if (pitchAmount > 0.02) currentFrame = 36;
+
+            const sprungH = criticallyDamped(sideAmount, sideVel, 0, 18, dt);
+            sideAmount = sprungH.value;
+            sideVel = sprungH.velocity;
+            currentHFrame = sideAmountToHFrame(sideAmount);
+
+            drawVerticalFrame(currentVFrame);
         } else {
-            // ---- Circular 360° track ----
-            const effectiveDy = dy > 0 ? dy * DOWNWARD_PITCH_SCALE : dy;
+            // ---- Circular 360° track (diagonals) ----
             let theta = Math.atan2(effectiveDy, dx);
             if (theta < 0) theta += Math.PI * 2;
             targetFrame = continuousAngleToFrame(theta);
 
             if (inHorizontalMode) {
-                // Leave strip at the orbit frame that matches current mouse angle (not equator)
-                seedCircularFromHorizontal(targetFrame);
-                lastDrawnKey = ''; // force redraw after family switch
+                seedCircularFromStrip(targetFrame, sideAmount < 0 ? 0 : 84);
+                lastDrawnKey = '';
+            } else if (inVerticalMode) {
+                seedCircularFromStrip(targetFrame, pitchAmount < 0 ? 113 : 36);
+                lastDrawnKey = '';
             } else if (currentPoseKey === 'centre') {
                 currentFrame = targetFrame;
             }
 
             inHorizontalMode = false;
+            inVerticalMode = false;
             inCenterMode = false;
 
-            // Sync strip state to yaw so re-entry doesn't flash centre
+            // Sync strip state so re-entry doesn't flash centre
             const syncedSide = Math.max(-1, Math.min(1, Math.cos(theta)));
             sideAmount = syncedSide;
             sideVel = 0;
             currentHFrame = sideAmountToHFrame(syncedSide);
             prevHFrame = currentHFrame;
+
+            const syncedPitch = Math.max(-1, Math.min(1, Math.sin(theta)));
+            pitchAmount = syncedPitch;
+            pitchVel = 0;
+            currentVFrame = pitchAmountToVFrame(syncedPitch);
+            prevVFrame = currentVFrame;
 
             currentPoseKey = 'directional';
 
@@ -836,6 +947,7 @@
         } else if (direction === 'left') {
             holdGazeAtOffset(-sideFull, 0);
             inHorizontalMode = true;
+            inVerticalMode = false;
             sideAmount = -1;
             targetSideAmount = -1;
             sideVel = 0;
@@ -846,6 +958,7 @@
         } else if (direction === 'right') {
             holdGazeAtOffset(sideFull, 0);
             inHorizontalMode = true;
+            inVerticalMode = false;
             sideAmount = 1;
             targetSideAmount = 1;
             sideVel = 0;
@@ -856,19 +969,25 @@
         } else if (direction === 'up') {
             holdGazeAtOffset(0, -sideFull);
             inHorizontalMode = false;
-            currentPoseKey = 'directional';
-            targetFrame = 113.0;
-            currentFrame = 113.0;
+            inVerticalMode = true;
+            pitchAmount = -1;
+            targetPitchAmount = -1;
+            pitchVel = 0;
+            currentVFrame = 0;
+            currentFrame = 113;
             lastDrawnKey = '';
-            drawPose('directional', 113.0);
+            drawVerticalFrame(0);
         } else if (direction === 'down') {
             holdGazeAtOffset(0, sideFull);
             inHorizontalMode = false;
-            currentPoseKey = 'directional';
-            targetFrame = 36.0;
-            currentFrame = 36.0;
+            inVerticalMode = true;
+            pitchAmount = 1;
+            targetPitchAmount = 1;
+            pitchVel = 0;
+            currentVFrame = V_STRIP_COUNT - 1;
+            currentFrame = 36;
             lastDrawnKey = '';
-            drawPose('directional', 36.0);
+            drawVerticalFrame(V_STRIP_COUNT - 1);
         } else {
             lookCenter();
         }
