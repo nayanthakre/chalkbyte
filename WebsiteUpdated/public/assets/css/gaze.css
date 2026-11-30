@@ -966,6 +966,11 @@ body.page-home .page-wrapper {
     inset: 0;
     z-index: 2;
     background: transparent;
+    /* Keep crisp character edges; avoid CSS filters/blur that soften WEBP frames */
+    image-rendering: auto;
+    filter: none;
+    transform: translateZ(0);
+    backface-visibility: hidden;
 }
 
 /* Reticle Crosshair Indicator (Hidden) */
