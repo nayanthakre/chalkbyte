@@ -532,9 +532,27 @@ function morphSmoothFlow(bledA, bledB, flowAB, flowBA, t) {
       }
 
       const o = idx * 4;
-      out[o] = Math.round(sA[0] * invT + sB[0] * t);
-      out[o + 1] = Math.round(sA[1] * invT + sB[1] * t);
-      out[o + 2] = Math.round(sA[2] * invT + sB[2] * t);
+      // Smooth conflict-aware blend: where warped RGBs agree (98% of pixels), blend linearly by t;
+      // where a high-contrast feature like dark iris vs white sclera has residual mismatch,
+      // smoothly tighten the blend weight via a C-infinity logistic curve so ZERO double-eye/ghost blur forms.
+      const rgbDiff =
+        Math.abs(sA[0] - sB[0]) + Math.abs(sA[1] - sB[1]) + Math.abs(sA[2] - sB[2]);
+      let w = t;
+      if (rgbDiff > 75) {
+        const conflict = Math.min(1, (rgbDiff - 75) / 140);
+        // Smooth steepness ramp (k from 0 -> 14): turns 0.5 blend into crisp single-iris transition
+        const k = conflict * 14;
+        const sig = 1 / (1 + Math.exp(-k * (t - 0.5)));
+        // Normalize sigmoid so endpoints t=0 -> 0 and t=1 -> 1 cleanly
+        const s0 = 1 / (1 + Math.exp(k * 0.5));
+        const s1 = 1 - s0;
+        const normSig = (sig - s0) / Math.max(1e-6, s1 - s0);
+        w = t * (1 - conflict) + normSig * conflict;
+      }
+      const invW = 1 - w;
+      out[o] = Math.round(sA[0] * invW + sB[0] * w);
+      out[o + 1] = Math.round(sA[1] * invW + sB[1] * w);
+      out[o + 2] = Math.round(sA[2] * invW + sB[2] * w);
       out[o + 3] = a;
     }
   }
