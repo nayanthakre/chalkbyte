@@ -96,14 +96,14 @@
                         <div id="hero-boy-stage" class="stage select-none cursor-default will-change-transform flex items-end justify-center pointer-events-auto"
                              data-frames='{
                                  "centre": "{{ asset("assets/images/gaze/centre.webp") }}",
-                                 "right": "{{ asset("assets/images/gaze/right.webp") }}",
+                                 "right": "{{ asset("assets/images/gaze/right.webp") }}?v=20261201clean2",
                                  "left": "{{ asset("assets/images/gaze/left.webp") }}",
                                  "down": "{{ asset("assets/images/gaze/down.webp") }}",
                                  "downStraight": "{{ asset("assets/images/gaze/downStraight.webp") }}",
-                                 "lowerRight": "{{ asset("assets/images/gaze/lowerRight.webp") }}",
+                                 "lowerRight": "{{ asset("assets/images/gaze/lowerRight.webp") }}?v=20261201clean2",
                                  "lowerLeft": "{{ asset("assets/images/gaze/lowerLeft.webp") }}",
                                  "up": "{{ asset("assets/images/gaze/up.webp") }}",
-                                 "upRight": "{{ asset("assets/images/gaze/upRight.webp") }}",
+                                 "upRight": "{{ asset("assets/images/gaze/upRight.webp") }}?v=20261201clean2",
                                  "upLeft": "{{ asset("assets/images/gaze/upLeft.webp") }}"
                              }'
                              data-spritesheet="{{ asset('assets/images/gaze/spritesheet.webp') }}?v={{ time() }}"

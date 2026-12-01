@@ -25,7 +25,7 @@
 
     // Crisp canvas: match CSS size × devicePixelRatio, draw in logical 500×500 space
     const LOGIC_SIZE = 500;
-    const ctx = canvas.getContext('2d', { alpha: true, desynchronized: true });
+    const ctx = canvas.getContext('2d', { alpha: true });
     if (!ctx) {
         console.warn('Gaze tracking canvas context unavailable.');
         return;
@@ -89,7 +89,7 @@
     const AXIS_SPRING_OMEGA = 26;
     const FRAME_TRACK_OMEGA = 20;
     const MOUSE_SMOOTH_OMEGA = 26;
-    const STRIP_ASSET_VER = '20261130dense8';
+    const STRIP_ASSET_VER = '20261201clean2';
 
     // --- Assets ----------------------------------------------------------------
     let spriteSheet = new Image();
