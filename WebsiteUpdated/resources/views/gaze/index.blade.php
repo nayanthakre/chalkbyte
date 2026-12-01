@@ -96,7 +96,7 @@
                         <div id="hero-boy-stage" class="stage select-none cursor-default will-change-transform flex items-end justify-center pointer-events-auto"
                              data-frames='{
                                  "centre": "{{ asset("assets/images/gaze/centre.webp") }}",
-                                 "right": "{{ asset("assets/images/gaze/right.webp") }}?v=20261201clean2",
+                                 "right": "{{ asset("assets/images/gaze/right.webp") }}?v=20261201clean4",
                                  "left": "{{ asset("assets/images/gaze/left.webp") }}",
                                  "down": "{{ asset("assets/images/gaze/down.webp") }}",
                                  "downStraight": "{{ asset("assets/images/gaze/downStraight.webp") }}",

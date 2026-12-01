@@ -93,7 +93,7 @@
                         <div id="hero-boy-stage" class="stage select-none cursor-default will-change-transform flex items-end justify-center pointer-events-auto"
                              data-frames='{
                                  "centre": "<?php echo e(asset("assets/images/gaze/centre.webp")); ?>",
-                                 "right": "<?php echo e(asset("assets/images/gaze/right.webp")); ?>?v=20261201clean2",
+                                 "right": "<?php echo e(asset("assets/images/gaze/right.webp")); ?>?v=20261201clean4",
                                  "left": "<?php echo e(asset("assets/images/gaze/left.webp")); ?>",
                                  "down": "<?php echo e(asset("assets/images/gaze/down.webp")); ?>",
                                  "downStraight": "<?php echo e(asset("assets/images/gaze/downStraight.webp")); ?>",
