@@ -93,14 +93,14 @@
                         <div id="hero-boy-stage" class="stage select-none cursor-default will-change-transform flex items-end justify-center pointer-events-auto"
                              data-frames='{
                                  "centre": "<?php echo e(asset("assets/images/gaze/centre.webp")); ?>",
-                                 "right": "<?php echo e(asset("assets/images/gaze/right.webp")); ?>?v=20261201opt1right1",
+                                 "right": "<?php echo e(asset("assets/images/gaze/right.webp")); ?>",
                                  "left": "<?php echo e(asset("assets/images/gaze/left.webp")); ?>",
                                  "down": "<?php echo e(asset("assets/images/gaze/down.webp")); ?>",
                                  "downStraight": "<?php echo e(asset("assets/images/gaze/downStraight.webp")); ?>",
-                                 "lowerRight": "<?php echo e(asset("assets/images/gaze/lowerRight.webp")); ?>?v=20261201opt1right1",
+                                 "lowerRight": "<?php echo e(asset("assets/images/gaze/lowerRight.webp")); ?>",
                                  "lowerLeft": "<?php echo e(asset("assets/images/gaze/lowerLeft.webp")); ?>",
                                  "up": "<?php echo e(asset("assets/images/gaze/up.webp")); ?>",
-                                 "upRight": "<?php echo e(asset("assets/images/gaze/upRight.webp")); ?>?v=20261201opt1right1",
+                                 "upRight": "<?php echo e(asset("assets/images/gaze/upRight.webp")); ?>",
                                  "upLeft": "<?php echo e(asset("assets/images/gaze/upLeft.webp")); ?>"
                              }'
                              data-spritesheet="<?php echo e(asset('assets/images/gaze/spritesheet.webp')); ?>?v=<?php echo e(time()); ?>"
