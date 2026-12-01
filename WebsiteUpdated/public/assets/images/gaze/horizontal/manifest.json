@@ -2,7 +2,7 @@
   "count": 51,
   "centerIndex": 25,
   "pattern": "h_XX.webp",
-  "method": "15-keypose Pyramid Horn-Schunck C1 optical-flow bicubic warp + ring-synced poles",
+  "method": "Option 1 hair-locked regenerated right keyposes + C1 Pyramid Horn-Schunck optical-flow + ring-synced poles",
   "anchors": [
     "left.webp",
     "centre.webp",

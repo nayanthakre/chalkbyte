@@ -89,7 +89,7 @@
     const AXIS_SPRING_OMEGA = 26;
     const FRAME_TRACK_OMEGA = 20;
     const MOUSE_SMOOTH_OMEGA = 26;
-    const STRIP_ASSET_VER = '20261130dense8';
+    const STRIP_ASSET_VER = '20261201opt1right1';
 
     // --- Assets ----------------------------------------------------------------
     let spriteSheet = new Image();
@@ -109,14 +109,14 @@
 
     const defaultFrames = {
         centre: '/assets/images/gaze/centre.webp',
-        right: '/assets/images/gaze/right.webp',
+        right: `/assets/images/gaze/right.webp?v=${STRIP_ASSET_VER}`,
         left: '/assets/images/gaze/left.webp',
         down: '/assets/images/gaze/down.webp',
         downStraight: '/assets/images/gaze/downStraight.webp',
-        lowerRight: '/assets/images/gaze/lowerRight.webp',
+        lowerRight: `/assets/images/gaze/lowerRight.webp?v=${STRIP_ASSET_VER}`,
         lowerLeft: '/assets/images/gaze/lowerLeft.webp',
         up: '/assets/images/gaze/up.webp',
-        upRight: '/assets/images/gaze/upRight.webp',
+        upRight: `/assets/images/gaze/upRight.webp?v=${STRIP_ASSET_VER}`,
         upLeft: '/assets/images/gaze/upLeft.webp'
     };
 
@@ -237,7 +237,7 @@
     const POLE_FRAMES = new Set([0, 36, 84, 113]);
     for (let i = 0; i < TOTAL_FRAMES; i++) {
         const img = new Image();
-        const verSuffix = POLE_FRAMES.has(i) ? `?v=${STRIP_ASSET_VER}` : '';
+        const verSuffix = (POLE_FRAMES.has(i) || (i >= 50 && i <= 105)) ? `?v=${STRIP_ASSET_VER}` : '';
         img.src = `${framesDir}/frame_${String(i).padStart(3, '0')}.webp${verSuffix}`;
         const commit = () => {
             frameCache[i] = img;
