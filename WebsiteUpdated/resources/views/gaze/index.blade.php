@@ -29,7 +29,7 @@
     @endif
 
     {{-- Preload Center-Facing Character Frame for Instant Zero-Delay Paint on Refresh --}}
-    <link rel="preload" as="image" href="{{ asset('assets/images/gaze/centre.webp') }}?v=20261210clean12" type="image/webp" fetchpriority="high">
+    <link rel="preload" as="image" href="{{ asset('assets/images/gaze/centre.webp') }}?v=20261210clean14" type="image/webp" fetchpriority="high">
 
     {{-- Gaze & Hero Page Stylesheet --}}
     <link rel="stylesheet" href="{{ asset('assets/css/gaze.css') }}?v={{ time() }}">
@@ -95,7 +95,7 @@
                     <div id="hero-center-col" class="hero-center-col-wrap flex items-end justify-center pointer-events-none">
                         <div id="hero-boy-stage" class="stage select-none cursor-default will-change-transform flex items-end justify-center pointer-events-auto"
                              data-frames='{
-                                 "centre": "{{ asset("assets/images/gaze/centre.webp") }}?v=20261210clean12",
+                                 "centre": "{{ asset("assets/images/gaze/centre.webp") }}?v=20261210clean14",
                                  "right": "{{ asset("assets/images/gaze/right.webp") }}?v=20261201clean4",
                                  "left": "{{ asset("assets/images/gaze/left.webp") }}",
                                  "down": "{{ asset("assets/images/gaze/down.webp") }}",
@@ -116,7 +116,7 @@
 
                             {{-- Instant Poster Image (Zero-Delay Paint Center Frame) --}}
                             <img id="gazeFallback" 
-                                 src="{{ asset('assets/images/gaze/centre.webp') }}?v=20261210clean12" 
+                                 src="{{ asset('assets/images/gaze/centre.webp') }}?v=20261210clean14" 
                                  alt="Chalkbyte 3D Character" 
                                  class="stage-poster"
                                  loading="eager"

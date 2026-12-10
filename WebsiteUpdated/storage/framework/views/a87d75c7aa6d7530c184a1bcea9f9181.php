@@ -29,7 +29,7 @@
     <?php endif; ?>
 
     
-    <link rel="preload" as="image" href="<?php echo e(asset('assets/images/gaze/centre.webp')); ?>?v=20261210clean12" type="image/webp" fetchpriority="high">
+    <link rel="preload" as="image" href="<?php echo e(asset('assets/images/gaze/centre.webp')); ?>?v=20261210clean14" type="image/webp" fetchpriority="high">
 
     
     <link rel="stylesheet" href="<?php echo e(asset('assets/css/gaze.css')); ?>?v=<?php echo e(time()); ?>">
@@ -92,7 +92,7 @@
                     <div id="hero-center-col" class="hero-center-col-wrap flex items-end justify-center pointer-events-none">
                         <div id="hero-boy-stage" class="stage select-none cursor-default will-change-transform flex items-end justify-center pointer-events-auto"
                              data-frames='{
-                                 "centre": "<?php echo e(asset("assets/images/gaze/centre.webp")); ?>?v=20261210clean12",
+                                 "centre": "<?php echo e(asset("assets/images/gaze/centre.webp")); ?>?v=20261210clean14",
                                  "right": "<?php echo e(asset("assets/images/gaze/right.webp")); ?>?v=20261201clean4",
                                  "left": "<?php echo e(asset("assets/images/gaze/left.webp")); ?>",
                                  "down": "<?php echo e(asset("assets/images/gaze/down.webp")); ?>",
@@ -113,7 +113,7 @@
 
                             
                             <img id="gazeFallback" 
-                                 src="<?php echo e(asset('assets/images/gaze/centre.webp')); ?>?v=20261210clean12" 
+                                 src="<?php echo e(asset('assets/images/gaze/centre.webp')); ?>?v=20261210clean14" 
                                  alt="Chalkbyte 3D Character" 
                                  class="stage-poster"
                                  loading="eager"
