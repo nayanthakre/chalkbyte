@@ -89,7 +89,7 @@
     const AXIS_SPRING_OMEGA = 26;
     const FRAME_TRACK_OMEGA = 20;
     const MOUSE_SMOOTH_OMEGA = 26;
-    const STRIP_ASSET_VER = '20261201clean6';
+    const STRIP_ASSET_VER = '20261210clean9';
 
     // --- Assets ----------------------------------------------------------------
     let spriteSheet = new Image();
@@ -232,12 +232,14 @@
         if (currentPoseKey === 'centre') drawPose('centre');
         else drawPose(currentPoseKey, currentFrame);
     };
-    spriteSheet.src = spriteSheetSrc;
+    spriteSheet.src = spriteSheetSrc.includes('?')
+        ? `${spriteSheetSrc}&v=${STRIP_ASSET_VER}`
+        : `${spriteSheetSrc}?v=${STRIP_ASSET_VER}`;
 
-    const POLE_FRAMES = new Set([0, 36, 84, 113]);
+    const VERSIONED_RING_FRAMES = new Set([0, 36, 84, 113, 139, 140, 141, 142]);
     for (let i = 0; i < TOTAL_FRAMES; i++) {
         const img = new Image();
-        const verSuffix = POLE_FRAMES.has(i) ? `?v=${STRIP_ASSET_VER}` : '';
+        const verSuffix = VERSIONED_RING_FRAMES.has(i) ? `?v=${STRIP_ASSET_VER}` : '';
         img.src = `${framesDir}/frame_${String(i).padStart(3, '0')}.webp${verSuffix}`;
         const commit = () => {
             frameCache[i] = img;
@@ -324,6 +326,10 @@
         // Do not yank outer perimeter sweeps (left/right side up-down) off the 360° ring
         if (outerRing) return false;
         if (absPitch > PITCH_ENTER_STRIP) return false;
+        if (currentPoseKey === 'directional') {
+            if (dist > sideFull * 0.72) return false;
+            return absDx <= INNER_FACE_HALF_W && absPitch <= 0.18 && (absVx > absVy * 1.6 || speed < 12);
+        }
         if (absDx <= INNER_FACE_HALF_W && absPitch <= PITCH_ENTER_STRIP) return true;
         return speed > 18 && absVx > absVy * 1.8;
     }
@@ -351,6 +357,10 @@
         if (outerRing) return false;
         if (absYaw > YAW_ENTER_VSTRIP) return false;
         if (absPitch < 0.18) return false;
+        if (currentPoseKey === 'directional') {
+            if (dist > sideFull * 0.72) return false;
+            return absDx <= INNER_FACE_HALF_W * 0.85 && absYaw <= 0.16 && (absVy > absVx * 1.6 || speed < 12);
+        }
         if (absDx <= INNER_FACE_HALF_W * 0.85 && absPitch >= 0.18) return true;
         return speed > 18 && absVy > absVx * 1.8;
     }
