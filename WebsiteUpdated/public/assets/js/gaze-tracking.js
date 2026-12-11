@@ -23,47 +23,50 @@
         return;
     }
 
-    // Crisp canvas: match CSS size × devicePixelRatio, draw in logical 500×500 space
-    const LOGIC_SIZE = 500;
+    // Crisp HD canvas: match CSS size × devicePixelRatio (up to 3x for mobile/tablet Retina),
+    // drawing 1000×1000 HD frames directly onto the backing store with zero downscale bottleneck.
+    const HD_BASE_SIZE = 1000;
+    const MAX_BACKING_SIZE = 2048;
     const ctx = canvas.getContext('2d', { alpha: true });
     if (!ctx) {
         console.warn('Gaze tracking canvas context unavailable.');
         return;
     }
 
-    const offCanvas = document.createElement('canvas');
-    offCanvas.width = LOGIC_SIZE;
-    offCanvas.height = LOGIC_SIZE;
-    const offCtx = offCanvas.getContext('2d', { alpha: true });
-
     function configureCtx(c) {
         c.imageSmoothingEnabled = true;
         if ('imageSmoothingQuality' in c) c.imageSmoothingQuality = 'high';
     }
     configureCtx(ctx);
-    configureCtx(offCtx);
 
     function syncCanvasResolution() {
-        const dpr = Math.min(2, window.devicePixelRatio || 1);
-        const cssW = canvas.clientWidth || LOGIC_SIZE;
-        const cssH = canvas.clientHeight || LOGIC_SIZE;
-        const tw = Math.max(1, Math.round(cssW * dpr));
-        const th = Math.max(1, Math.round(cssH * dpr));
+        const dpr = Math.min(3, window.devicePixelRatio || 1);
+        const rect = canvas.getBoundingClientRect();
+        const cssW = (rect && rect.width > 0 ? rect.width : canvas.clientWidth) || HD_BASE_SIZE;
+        const cssH = (rect && rect.height > 0 ? rect.height : canvas.clientHeight) || HD_BASE_SIZE;
+        let tw = Math.max(1, Math.round(cssW * dpr));
+        let th = Math.max(1, Math.round(cssH * dpr));
+        const maxDim = Math.max(tw, th);
+        if (maxDim > MAX_BACKING_SIZE) {
+            const scale = MAX_BACKING_SIZE / maxDim;
+            tw = Math.max(1, Math.round(tw * scale));
+            th = Math.max(1, Math.round(th * scale));
+        }
         if (canvas.width !== tw || canvas.height !== th) {
             canvas.width = tw;
             canvas.height = th;
             configureCtx(ctx);
+            lastDrawnKey = '';
+            return true;
         }
-        // Map drawing so logical coords stay 0..500 regardless of backing-store size
-        ctx.setTransform(tw / LOGIC_SIZE, 0, 0, th / LOGIC_SIZE, 0, 0);
+        return false;
     }
-    syncCanvasResolution();
 
     // --- Config ----------------------------------------------------------------
     const TOTAL_FRAMES = 143;
     const SPRITE_COLS = 12;
     const SPRITE_ROWS = 12;
-    const SPRITE_CELL_SIZE = 320;
+    const SPRITE_CELL_SIZE = 336;
     const IDLE_TIMEOUT_MS = 1400;
 
     const CENTER_RADIUS_ENTER = 42;
@@ -89,7 +92,7 @@
     const AXIS_SPRING_OMEGA = 26;
     const FRAME_TRACK_OMEGA = 20;
     const MOUSE_SMOOTH_OMEGA = 26;
-    const STRIP_ASSET_VER = '20261210clean14';
+    const STRIP_ASSET_VER = '20261211hd3';
 
     // --- Assets ----------------------------------------------------------------
     let spriteSheet = new Image();
@@ -229,56 +232,87 @@
 
     spriteSheet.onload = () => {
         spriteSheetLoaded = true;
-        if (currentPoseKey === 'centre') drawPose('centre');
-        else drawPose(currentPoseKey, currentFrame);
+        if (!lastDrawnKey) {
+            if (currentPoseKey === 'centre') drawPose('centre');
+            else drawPose(currentPoseKey, currentFrame);
+        }
     };
     spriteSheet.src = spriteSheetSrc.includes('?')
         ? `${spriteSheetSrc}&v=${STRIP_ASSET_VER}`
         : `${spriteSheetSrc}?v=${STRIP_ASSET_VER}`;
 
-    const VERSIONED_RING_FRAMES = new Set([0, 36, 84, 113, 139, 140, 141, 142]);
-    for (let i = 0; i < TOTAL_FRAMES; i++) {
-        const img = new Image();
-        const verSuffix = VERSIONED_RING_FRAMES.has(i) ? `?v=${STRIP_ASSET_VER}` : '';
-        img.src = `${framesDir}/frame_${String(i).padStart(3, '0')}.webp${verSuffix}`;
-        const commit = () => {
-            frameCache[i] = img;
-            framesLoadedCount++;
-        };
-        if (typeof img.decode === 'function') {
-            img.decode().then(commit).catch(commit);
-        } else {
-            img.onload = commit;
+    // Controlled concurrency + stride-first loader so mobile/tablet connections
+    // receive crisp HD frames across all angles immediately without socket saturation.
+    const loadQueue = [];
+    let activeLoads = 0;
+    const MAX_CONCURRENT_LOADS = 10;
+
+    function pumpLoadQueue() {
+        while (activeLoads < MAX_CONCURRENT_LOADS && loadQueue.length > 0) {
+            const job = loadQueue.shift();
+            activeLoads++;
+            const img = new Image();
+            const finish = (ok) => {
+                activeLoads--;
+                if (ok) job.onDone(img);
+                pumpLoadQueue();
+            };
+            img.onload = () => {
+                if (typeof img.decode === 'function') {
+                    img.decode().then(() => finish(true)).catch(() => finish(true));
+                } else {
+                    finish(true);
+                }
+            };
+            img.onerror = () => finish(false);
+            img.src = job.src;
         }
     }
 
-    for (let i = 0; i < H_STRIP_COUNT; i++) {
-        const img = new Image();
-        img.src = `${horizontalDir}/h_${String(i).padStart(2, '0')}.webp?v=${STRIP_ASSET_VER}`;
-        const commit = () => {
-            horizontalCache[i] = img;
-            horizontalLoaded++;
-        };
-        if (typeof img.decode === 'function') {
-            img.decode().then(commit).catch(commit);
-        } else {
-            img.onload = commit;
-        }
+    function enqueueImageLoad(src, onDone) {
+        loadQueue.push({ src, onDone });
     }
 
-    for (let i = 0; i < V_STRIP_COUNT; i++) {
-        const img = new Image();
-        img.src = `${verticalDir}/v_${String(i).padStart(2, '0')}.webp?v=${STRIP_ASSET_VER}`;
-        const commit = () => {
-            verticalCache[i] = img;
-            verticalLoaded++;
-        };
-        if (typeof img.decode === 'function') {
-            img.decode().then(commit).catch(commit);
-        } else {
-            img.onload = commit;
+    function buildStrideOrder(count, stride = 4) {
+        const order = [];
+        for (let offset = 0; offset < stride; offset++) {
+            for (let i = offset; i < count; i += stride) {
+                order.push(i);
+            }
+        }
+        return order;
+    }
+
+    const ringOrder = buildStrideOrder(TOTAL_FRAMES, 4);
+    const hOrder = buildStrideOrder(H_STRIP_COUNT, 4);
+    const vOrder = buildStrideOrder(V_STRIP_COUNT, 4);
+    const maxLen = Math.max(ringOrder.length, hOrder.length, vOrder.length);
+
+    // Interleave stride-first across ring, horizontal, and vertical strips
+    for (let k = 0; k < maxLen; k++) {
+        if (k < hOrder.length) {
+            const i = hOrder[k];
+            enqueueImageLoad(`${horizontalDir}/h_${String(i).padStart(2, '0')}.webp?v=${STRIP_ASSET_VER}`, (img) => {
+                horizontalCache[i] = img;
+                horizontalLoaded++;
+            });
+        }
+        if (k < vOrder.length) {
+            const i = vOrder[k];
+            enqueueImageLoad(`${verticalDir}/v_${String(i).padStart(2, '0')}.webp?v=${STRIP_ASSET_VER}`, (img) => {
+                verticalCache[i] = img;
+                verticalLoaded++;
+            });
+        }
+        if (k < ringOrder.length) {
+            const i = ringOrder[k];
+            enqueueImageLoad(`${framesDir}/frame_${String(i).padStart(3, '0')}.webp?v=${STRIP_ASSET_VER}`, (img) => {
+                frameCache[i] = img;
+                framesLoadedCount++;
+            });
         }
     }
+    pumpLoadQueue();
 
     function getSideFullPx() {
         return Math.min(260, Math.max(170, window.innerWidth * 0.18));
@@ -365,9 +399,7 @@
         return speed > 18 && absVy > absVx * 1.8;
     }
 
-    function blitOffscreen() {
-        syncCanvasResolution();
-        // Clear full backing store (not just logical space) so no prior pose remains
+    function clearMainCanvas() {
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.globalAlpha = 1;
@@ -376,18 +408,56 @@
         ctx.restore();
         ctx.globalAlpha = 1;
         ctx.globalCompositeOperation = 'source-over';
-        ctx.drawImage(offCanvas, 0, 0, LOGIC_SIZE, LOGIC_SIZE);
+    }
+
+    function drawFullImage(img) {
+        syncCanvasResolution();
+        clearMainCanvas();
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        ctx.restore();
         hidePosterFallback();
     }
 
-    function clearOffscreen() {
-        offCtx.save();
-        offCtx.setTransform(1, 0, 0, 1, 0, 0);
-        offCtx.globalCompositeOperation = 'copy';
-        offCtx.clearRect(0, 0, offCanvas.width, offCanvas.height);
-        offCtx.restore();
-        offCtx.globalAlpha = 1;
-        offCtx.globalCompositeOperation = 'source-over';
+    function drawSpriteCell(col, row) {
+        syncCanvasResolution();
+        clearMainCanvas();
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(
+            spriteSheet,
+            col * SPRITE_CELL_SIZE,
+            row * SPRITE_CELL_SIZE,
+            SPRITE_CELL_SIZE,
+            SPRITE_CELL_SIZE,
+            0,
+            0,
+            canvas.width,
+            canvas.height
+        );
+        ctx.restore();
+        hidePosterFallback();
+    }
+
+    function findNearestLoaded(cache, idx, maxRadius, wrapLength) {
+        if (isReadyImage(cache[idx])) {
+            return { img: cache[idx], exact: true };
+        }
+        for (let r = 1; r <= maxRadius; r++) {
+            for (const dir of [-r, r]) {
+                let candidate = idx + dir;
+                if (wrapLength > 0) {
+                    candidate = ((candidate % wrapLength) + wrapLength) % wrapLength;
+                } else if (candidate < 0 || candidate >= cache.length) {
+                    continue;
+                }
+                if (isReadyImage(cache[candidate])) {
+                    return { img: cache[candidate], exact: false };
+                }
+            }
+        }
+        return null;
     }
 
     /** ONE opaque strip frame — never alpha-stack (prevents overlapping faces). */
@@ -397,25 +467,27 @@
         const cacheKey = 'hstrip_' + idx;
         if (cacheKey === lastDrawnKey) return;
 
-        clearOffscreen();
         let drawn = false;
-        if (isReadyImage(horizontalCache[idx])) {
-            offCtx.drawImage(horizontalCache[idx], 0, 0, LOGIC_SIZE, LOGIC_SIZE);
+        let exact = false;
+        const match = findNearestLoaded(horizontalCache, idx, 4, 0);
+        if (match) {
+            drawFullImage(match.img);
             drawn = true;
+            exact = match.exact;
         } else if (idx === H_STRIP_CENTER && isReadyImage(centerFrameImg)) {
-            offCtx.drawImage(centerFrameImg, 0, 0, LOGIC_SIZE, LOGIC_SIZE);
+            drawFullImage(centerFrameImg);
             drawn = true;
+            exact = true;
         } else if (idx < H_STRIP_CENTER && isReadyImage(keyPoseImages.left)) {
-            offCtx.drawImage(keyPoseImages.left, 0, 0, LOGIC_SIZE, LOGIC_SIZE);
+            drawFullImage(keyPoseImages.left);
             drawn = true;
         } else if (idx > H_STRIP_CENTER && isReadyImage(keyPoseImages.right)) {
-            offCtx.drawImage(keyPoseImages.right, 0, 0, LOGIC_SIZE, LOGIC_SIZE);
+            drawFullImage(keyPoseImages.right);
             drawn = true;
         }
 
         if (drawn) {
-            blitOffscreen();
-            lastDrawnKey = cacheKey;
+            lastDrawnKey = exact ? cacheKey : '';
             currentPoseKey = idx === H_STRIP_CENTER ? 'centre' : 'horizontal';
         }
     }
@@ -426,33 +498,29 @@
         const cacheKey = 'vstrip_' + idx;
         if (cacheKey === lastDrawnKey) return;
 
-        clearOffscreen();
         let drawn = false;
-        if (isReadyImage(verticalCache[idx])) {
-            offCtx.drawImage(verticalCache[idx], 0, 0, LOGIC_SIZE, LOGIC_SIZE);
+        let exact = false;
+        const match = findNearestLoaded(verticalCache, idx, 4, 0);
+        if (match) {
+            drawFullImage(match.img);
             drawn = true;
+            exact = match.exact;
         } else if (idx === V_STRIP_CENTER && isReadyImage(centerFrameImg)) {
-            offCtx.drawImage(centerFrameImg, 0, 0, LOGIC_SIZE, LOGIC_SIZE);
+            drawFullImage(centerFrameImg);
             drawn = true;
+            exact = true;
         } else if (idx < V_STRIP_CENTER && isReadyImage(keyPoseImages.up)) {
-            offCtx.drawImage(keyPoseImages.up, 0, 0, LOGIC_SIZE, LOGIC_SIZE);
+            drawFullImage(keyPoseImages.up);
             drawn = true;
         } else if (idx > V_STRIP_CENTER && isReadyImage(keyPoseImages.down)) {
-            offCtx.drawImage(keyPoseImages.down, 0, 0, LOGIC_SIZE, LOGIC_SIZE);
+            drawFullImage(keyPoseImages.down);
             drawn = true;
         }
 
         if (drawn) {
-            blitOffscreen();
-            lastDrawnKey = cacheKey;
+            lastDrawnKey = exact ? cacheKey : '';
             currentPoseKey = idx === V_STRIP_CENTER ? 'centre' : 'vertical';
         }
-    }
-
-    function getDirectionalImage(idx) {
-        const norm = ((idx % TOTAL_FRAMES) + TOTAL_FRAMES) % TOTAL_FRAMES;
-        const cached = frameCache[norm];
-        return isReadyImage(cached) ? cached : null;
     }
 
     function drawPose(poseKey, frameIndex) {
@@ -464,60 +532,35 @@
         }
         if (cacheKey === lastDrawnKey) return;
 
-        offCtx.save();
-        offCtx.setTransform(1, 0, 0, 1, 0, 0);
-        offCtx.globalCompositeOperation = 'copy';
-        offCtx.clearRect(0, 0, offCanvas.width, offCanvas.height);
-        offCtx.restore();
-        offCtx.globalAlpha = 1;
-        offCtx.globalCompositeOperation = 'source-over';
         let drawn = false;
+        let exact = false;
 
         if (poseKey === 'centre') {
             if (isReadyImage(centerFrameImg)) {
-                offCtx.drawImage(centerFrameImg, 0, 0, LOGIC_SIZE, LOGIC_SIZE);
+                drawFullImage(centerFrameImg);
                 drawn = true;
-            } else if (spriteSheetLoaded && isReadyImage(spriteSheet)) {
-                // Avoid upscaling soft spritesheet unless nothing else is ready
-                offCtx.drawImage(
-                    spriteSheet,
-                    11 * SPRITE_CELL_SIZE,
-                    11 * SPRITE_CELL_SIZE,
-                    SPRITE_CELL_SIZE,
-                    SPRITE_CELL_SIZE,
-                    0,
-                    0,
-                    LOGIC_SIZE,
-                    LOGIC_SIZE
-                );
-                drawn = true;
+                exact = true;
             } else if (isReadyImage(posterFallback)) {
-                offCtx.drawImage(posterFallback, 0, 0, LOGIC_SIZE, LOGIC_SIZE);
+                drawFullImage(posterFallback);
+                drawn = true;
+                exact = true;
+            } else if (spriteSheetLoaded && isReadyImage(spriteSheet)) {
+                drawSpriteCell(11, 11);
                 drawn = true;
             }
         } else if (poseKey === 'directional') {
             const wrapped = ((frameIndex % TOTAL_FRAMES) + TOTAL_FRAMES) % TOTAL_FRAMES;
-            // Nearest frame only — 143 frames are dense enough; alpha blend caused BUG 3 blur
             const nearest = Math.round(wrapped) % TOTAL_FRAMES;
-            const img = getDirectionalImage(nearest);
+            const match = findNearestLoaded(frameCache, nearest, 4, TOTAL_FRAMES);
 
-            if (img) {
-                offCtx.drawImage(img, 0, 0, LOGIC_SIZE, LOGIC_SIZE);
+            if (match) {
+                drawFullImage(match.img);
                 drawn = true;
+                exact = match.exact;
             } else if (spriteSheetLoaded && isReadyImage(spriteSheet)) {
                 const col = nearest % SPRITE_COLS;
                 const row = Math.floor(nearest / SPRITE_COLS);
-                offCtx.drawImage(
-                    spriteSheet,
-                    col * SPRITE_CELL_SIZE,
-                    row * SPRITE_CELL_SIZE,
-                    SPRITE_CELL_SIZE,
-                    SPRITE_CELL_SIZE,
-                    0,
-                    0,
-                    LOGIC_SIZE,
-                    LOGIC_SIZE
-                );
+                drawSpriteCell(col, row);
                 drawn = true;
             } else {
                 let cardinalKey = 'centre';
@@ -532,15 +575,14 @@
 
                 const fallbackImg = keyPoseImages[cardinalKey] || centerFrameImg;
                 if (isReadyImage(fallbackImg)) {
-                    offCtx.drawImage(fallbackImg, 0, 0, LOGIC_SIZE, LOGIC_SIZE);
+                    drawFullImage(fallbackImg);
                     drawn = true;
                 }
             }
         }
 
         if (drawn) {
-            blitOffscreen();
-            lastDrawnKey = cacheKey;
+            lastDrawnKey = exact ? cacheKey : '';
         }
     }
 
@@ -604,6 +646,18 @@
         };
     }
 
+    function redrawActiveFrame() {
+        if (currentPoseKey === 'horizontal') {
+            drawHorizontalFrame(currentHFrame);
+        } else if (currentPoseKey === 'vertical') {
+            drawVerticalFrame(currentVFrame);
+        } else if (currentPoseKey === 'directional') {
+            drawPose('directional', currentFrame);
+        } else {
+            drawPose('centre');
+        }
+    }
+
     function updateStageRect() {
         if (stage) {
             const rect = stage.getBoundingClientRect();
@@ -616,7 +670,9 @@
             destMouseX = center.x;
             destMouseY = center.y;
         }
-        syncCanvasResolution();
+        if (syncCanvasResolution()) {
+            redrawActiveFrame();
+        }
     }
 
     function criticallyDamped(current, velocity, target, omega, dt) {
@@ -929,6 +985,18 @@
     document.addEventListener('mouseenter', onPointerEnter);
     window.addEventListener('resize', updateStageRect, { passive: true });
     window.addEventListener('scroll', updateStageRect, { passive: true });
+    window.addEventListener('orientationchange', () => {
+        setTimeout(updateStageRect, 120);
+        setTimeout(updateStageRect, 350);
+    }, { passive: true });
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', updateStageRect, { passive: true });
+    }
+    if (typeof ResizeObserver === 'function') {
+        const ro = new ResizeObserver(() => updateStageRect());
+        ro.observe(stage);
+        ro.observe(canvas);
+    }
 
     stage.addEventListener('click', () => lookCenter());
     stage.addEventListener('dblclick', (e) => {
@@ -1019,6 +1087,7 @@
         }
     };
 
+    syncCanvasResolution();
     updateStageRect();
     const initCenter = getHeadCenter();
     smoothMouseX = initCenter.x;

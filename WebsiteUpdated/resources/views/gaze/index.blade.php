@@ -29,7 +29,7 @@
     @endif
 
     {{-- Preload Center-Facing Character Frame for Instant Zero-Delay Paint on Refresh --}}
-    <link rel="preload" as="image" href="{{ asset('assets/images/gaze/centre.webp') }}?v=20261210clean14" type="image/webp" fetchpriority="high">
+    <link rel="preload" as="image" href="{{ asset('assets/images/gaze/centre.webp') }}?v=20261211hd3" type="image/webp" fetchpriority="high">
 
     {{-- Gaze & Hero Page Stylesheet --}}
     <link rel="stylesheet" href="{{ asset('assets/css/gaze.css') }}?v={{ time() }}">
@@ -93,20 +93,20 @@
 
                     {{-- Center Column: Interactive Character Boy (Gaze Tracking) --}}
                     <div id="hero-center-col" class="hero-center-col-wrap flex items-end justify-center pointer-events-none">
-                        <div id="hero-boy-stage" class="stage select-none cursor-default will-change-transform flex items-end justify-center pointer-events-auto"
+                        <div id="hero-boy-stage" class="stage select-none cursor-default flex items-end justify-center pointer-events-auto"
                              data-frames='{
-                                 "centre": "{{ asset("assets/images/gaze/centre.webp") }}?v=20261210clean14",
-                                 "right": "{{ asset("assets/images/gaze/right.webp") }}?v=20261201clean4",
-                                 "left": "{{ asset("assets/images/gaze/left.webp") }}",
-                                 "down": "{{ asset("assets/images/gaze/down.webp") }}",
-                                 "downStraight": "{{ asset("assets/images/gaze/downStraight.webp") }}",
-                                 "lowerRight": "{{ asset("assets/images/gaze/lowerRight.webp") }}?v=20261201clean2",
-                                 "lowerLeft": "{{ asset("assets/images/gaze/lowerLeft.webp") }}",
-                                 "up": "{{ asset("assets/images/gaze/up.webp") }}",
-                                 "upRight": "{{ asset("assets/images/gaze/upRight.webp") }}?v=20261201clean2",
-                                 "upLeft": "{{ asset("assets/images/gaze/upLeft.webp") }}"
+                                 "centre": "{{ asset("assets/images/gaze/centre.webp") }}?v=20261211hd3",
+                                 "right": "{{ asset("assets/images/gaze/right.webp") }}?v=20261211hd3",
+                                 "left": "{{ asset("assets/images/gaze/left.webp") }}?v=20261211hd3",
+                                 "down": "{{ asset("assets/images/gaze/down.webp") }}?v=20261211hd3",
+                                 "downStraight": "{{ asset("assets/images/gaze/downStraight.webp") }}?v=20261211hd3",
+                                 "lowerRight": "{{ asset("assets/images/gaze/lowerRight.webp") }}?v=20261211hd3",
+                                 "lowerLeft": "{{ asset("assets/images/gaze/lowerLeft.webp") }}?v=20261211hd3",
+                                 "up": "{{ asset("assets/images/gaze/up.webp") }}?v=20261211hd3",
+                                 "upRight": "{{ asset("assets/images/gaze/upRight.webp") }}?v=20261211hd3",
+                                 "upLeft": "{{ asset("assets/images/gaze/upLeft.webp") }}?v=20261211hd3"
                              }'
-                             data-spritesheet="{{ asset('assets/images/gaze/spritesheet.webp') }}?v={{ time() }}"
+                             data-spritesheet="{{ asset('assets/images/gaze/spritesheet.webp') }}?v=20261211hd3"
                              data-frames-dir="{{ asset('assets/images/gaze/frames') }}"
                              data-horizontal-dir="{{ asset('assets/images/gaze/horizontal') }}"
                              data-vertical-dir="{{ asset('assets/images/gaze/vertical') }}"
@@ -116,14 +116,14 @@
 
                             {{-- Instant Poster Image (Zero-Delay Paint Center Frame) --}}
                             <img id="gazeFallback" 
-                                 src="{{ asset('assets/images/gaze/centre.webp') }}?v=20261210clean14" 
+                                 src="{{ asset('assets/images/gaze/centre.webp') }}?v=20261211hd3" 
                                  alt="Chalkbyte 3D Character" 
                                  class="stage-poster"
                                  loading="eager"
                                  fetchpriority="high">
 
-                            {{-- Zero-Flicker Hardware Accelerated Canvas Buffer --}}
-                            <canvas id="gazeCanvas" width="500" height="500"></canvas>
+                            {{-- High-DPI Hardware Canvas Buffer --}}
+                            <canvas id="gazeCanvas" width="1000" height="1000"></canvas>
                         </div>
                     </div>
 

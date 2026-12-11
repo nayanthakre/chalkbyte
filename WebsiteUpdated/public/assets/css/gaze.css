@@ -952,6 +952,7 @@ body.page-home .page-wrapper {
     object-position: bottom center;
     pointer-events: none;
     z-index: 1;
+    image-rendering: auto;
     transition: opacity 0.3s ease;
 }
 
@@ -966,11 +967,9 @@ body.page-home .page-wrapper {
     inset: 0;
     z-index: 2;
     background: transparent;
-    /* Keep crisp character edges; avoid CSS filters/blur that soften WEBP frames */
+    /* Keep crisp HD character edges across mobile, tablet, and desktop Retina displays */
     image-rendering: auto;
     filter: none;
-    transform: translateZ(0);
-    backface-visibility: hidden;
 }
 
 /* Reticle Crosshair Indicator (Hidden) */

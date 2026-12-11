@@ -71,4 +71,4 @@
         </div>
     </div>
 </header>
-<?php /**PATH C:\Users\Scalar Techhub\Downloads\chalkbyte\WebsiteUpdated\resources\views/components/site-header.blade.php ENDPATH**/ ?>
+<?php /**PATH D:\OneDrive\Desktop\BoyCharactor3D\WebsiteUpdated\resources\views/components/site-header.blade.php ENDPATH**/ ?>

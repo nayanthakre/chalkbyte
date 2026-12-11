@@ -1,0 +1,2 @@
+<img src="<?php echo e(asset('images/chalkbyte-logo.svg')); ?>" alt="Chalkbyte" <?php echo e($attributes->merge(['class' => 'h-10 w-auto object-contain'])); ?>>
+<?php /**PATH D:\OneDrive\Desktop\BoyCharactor3D\WebsiteUpdated\resources\views\components\application-logo.blade.php ENDPATH**/ ?>
