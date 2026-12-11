@@ -29,7 +29,7 @@
     <?php endif; ?>
 
     
-    <link rel="preload" as="image" href="<?php echo e(asset('assets/images/gaze/centre.webp')); ?>?v=20261211hd1000" type="image/webp" fetchpriority="high">
+    <link rel="preload" as="image" href="<?php echo e(asset('assets/images/gaze/centre.webp')); ?>?v=20261211logo1" type="image/webp" fetchpriority="high">
 
     
     <link rel="stylesheet" href="<?php echo e(asset('assets/css/gaze.css')); ?>?v=<?php echo e(time()); ?>">
@@ -92,17 +92,18 @@
                     <div id="hero-center-col" class="hero-center-col-wrap flex items-end justify-center pointer-events-none">
                         <div id="hero-boy-stage" class="stage select-none cursor-default will-change-transform flex items-end justify-center pointer-events-auto"
                              data-frames='{
-                                 "centre": "<?php echo e(asset("assets/images/gaze/centre.webp")); ?>?v=20261211hd1000",
-                                 "right": "<?php echo e(asset("assets/images/gaze/right.webp")); ?>?v=20261211hd1000",
-                                 "left": "<?php echo e(asset("assets/images/gaze/left.webp")); ?>?v=20261211hd1000",
-                                 "down": "<?php echo e(asset("assets/images/gaze/down.webp")); ?>?v=20261211hd1000",
-                                 "downStraight": "<?php echo e(asset("assets/images/gaze/downStraight.webp")); ?>?v=20261211hd1000",
-                                 "lowerRight": "<?php echo e(asset("assets/images/gaze/lowerRight.webp")); ?>?v=20261211hd1000",
-                                 "lowerLeft": "<?php echo e(asset("assets/images/gaze/lowerLeft.webp")); ?>?v=20261211hd1000",
-                                 "up": "<?php echo e(asset("assets/images/gaze/up.webp")); ?>?v=20261211hd1000",
-                                 "upRight": "<?php echo e(asset("assets/images/gaze/upRight.webp")); ?>?v=20261211hd1000",
-                                 "upLeft": "<?php echo e(asset("assets/images/gaze/upLeft.webp")); ?>?v=20261211hd1000"
+                                 "centre": "<?php echo e(asset("assets/images/gaze/centre.webp")); ?>?v=20261211logo1",
+                                 "right": "<?php echo e(asset("assets/images/gaze/right.webp")); ?>?v=20261211logo1",
+                                 "left": "<?php echo e(asset("assets/images/gaze/left.webp")); ?>?v=20261211logo1",
+                                 "down": "<?php echo e(asset("assets/images/gaze/down.webp")); ?>?v=20261211logo1",
+                                 "downStraight": "<?php echo e(asset("assets/images/gaze/downStraight.webp")); ?>?v=20261211logo1",
+                                 "lowerRight": "<?php echo e(asset("assets/images/gaze/lowerRight.webp")); ?>?v=20261211logo1",
+                                 "lowerLeft": "<?php echo e(asset("assets/images/gaze/lowerLeft.webp")); ?>?v=20261211logo1",
+                                 "up": "<?php echo e(asset("assets/images/gaze/up.webp")); ?>?v=20261211logo1",
+                                 "upRight": "<?php echo e(asset("assets/images/gaze/upRight.webp")); ?>?v=20261211logo1",
+                                 "upLeft": "<?php echo e(asset("assets/images/gaze/upLeft.webp")); ?>?v=20261211logo1"
                              }'
+                             data-spritesheet="<?php echo e(asset('assets/images/gaze/spritesheet.webp')); ?>?v=<?php echo e(time()); ?>"
                              data-frames-dir="<?php echo e(asset('assets/images/gaze/frames')); ?>"
                              data-horizontal-dir="<?php echo e(asset('assets/images/gaze/horizontal')); ?>"
                              data-vertical-dir="<?php echo e(asset('assets/images/gaze/vertical')); ?>"
@@ -112,14 +113,14 @@
 
                             
                             <img id="gazeFallback" 
-                                 src="<?php echo e(asset('assets/images/gaze/centre.webp')); ?>?v=20261211hd1000" 
+                                 src="<?php echo e(asset('assets/images/gaze/centre.webp')); ?>?v=20261211logo1" 
                                  alt="Chalkbyte 3D Character" 
                                  class="stage-poster"
                                  loading="eager"
                                  fetchpriority="high">
 
                             
-                            <canvas id="gazeCanvas" width="1000" height="1000"></canvas>
+                            <canvas id="gazeCanvas" width="500" height="500"></canvas>
                         </div>
                     </div>
 
