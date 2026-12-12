@@ -454,8 +454,10 @@ body.page-home .page-wrapper {
     }
 }
 
-/* Switch to Mobile/Tablet Nav <= 1024px */
-@media (max-width: 1024px) {
+/* Switch to Mobile/Tablet Nav <= 1024px, Portrait Tablets <= 1200px, and Touch Tablets <= 1440px */
+@media (max-width: 1024px),
+       (min-width: 600px) and (max-width: 1200px) and (orientation: portrait),
+       (min-width: 600px) and (max-width: 1440px) and (hover: none) and (pointer: coarse) {
     .nav-links,
     .header-nav .nav-actions {
         display: none !important;
@@ -466,12 +468,31 @@ body.page-home .page-wrapper {
     }
 
     .header-nav {
-        padding: 10px clamp(16px, 3vw, 28px);
+        padding: 10px clamp(16px, 3vw, 32px);
     }
 
     .brand-logo-img {
         height: 52px;
         max-height: 56px;
+    }
+}
+
+/* Large Tablet Header Sizing (Surface Pro, iPad Pro 12.9/13, Galaxy Tab Ultra) */
+@media (min-width: 900px) and (max-width: 1200px) and (orientation: portrait),
+       (min-width: 900px) and (max-width: 1440px) and (hover: none) and (pointer: coarse) {
+    .header-nav {
+        padding: 14px clamp(24px, 3.5vw, 40px);
+    }
+
+    .brand-logo-img {
+        height: 60px;
+        max-height: 64px;
+    }
+
+    .mobile-nav-toggle {
+        width: 48px;
+        height: 48px;
+        border-radius: 13px;
     }
 }
 
@@ -906,8 +927,9 @@ body.page-home .page-wrapper {
 /* ==========================================================================
    6. HOME PAGE — TABLETS (iPadOS & Android, Portrait & Landscape)
    ========================================================================== */
-/* Tablet Portrait (600px - 1024px, height > 520px) */
-@media (min-width: 600px) and (max-width: 1024px) and (min-height: 521px) {
+/* Tablet Portrait (600px - 1024px, height > 520px, and Large Portrait Tablets 1025px - 1200px) */
+@media (min-width: 600px) and (max-width: 1024px) and (min-height: 521px),
+       (min-width: 1025px) and (max-width: 1200px) and (min-height: 521px) and (orientation: portrait) {
     #hero-grid-container {
         display: grid !important;
         grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
@@ -922,6 +944,7 @@ body.page-home .page-wrapper {
         grid-column: 1 / span 8 !important;
         grid-row: 1 !important;
         padding-top: clamp(8px, 1.8vh, 26px) !important;
+        padding-bottom: 0 !important;
         align-self: start !important;
         max-width: 100% !important;
     }
@@ -938,7 +961,7 @@ body.page-home .page-wrapper {
     .hero-headline-h1,
     .hero-title-line,
     .hero-title-easier {
-        font-size: clamp(34px, 5.6vw, 56px) !important;
+        font-size: clamp(34px, 5.6vw, 58px) !important;
         line-height: 1.08 !important;
         letter-spacing: -0.02em !important;
     }
@@ -946,14 +969,14 @@ body.page-home .page-wrapper {
     .hero-headline-h1.hero-heading-long,
     .hero-headline-h1.hero-heading-long .hero-title-line,
     .hero-headline-h1.hero-heading-long .hero-title-easier {
-        font-size: clamp(26px, 4.1vw, 42px) !important;
+        font-size: clamp(26px, 4.1vw, 44px) !important;
         line-height: 1.1 !important;
     }
 
     .hero-headline-h1.hero-heading-xlong,
     .hero-headline-h1.hero-heading-xlong .hero-title-line,
     .hero-headline-h1.hero-heading-xlong .hero-title-easier {
-        font-size: clamp(20.5px, 3.5vw, 36px) !important;
+        font-size: clamp(20px, 3.35vw, 36px) !important;
         line-height: 1.14 !important;
     }
 
@@ -968,6 +991,7 @@ body.page-home .page-wrapper {
         justify-content: flex-start !important;
         height: auto !important;
         max-height: none !important;
+        max-width: 100% !important;
         padding: clamp(8px, 1.5vh, 22px) 0 0 0 !important;
         gap: clamp(8px, 1.4vh, 16px) !important;
     }
@@ -1003,28 +1027,91 @@ body.page-home .page-wrapper {
     }
 }
 
-/* Tall Tablet Portrait (iPad Air, iPad Pro 11"/12.9", Galaxy Tab S8/S9: min-height 1020px) */
-@media (min-width: 768px) and (max-width: 1024px) and (min-height: 1020px) {
+/* Tall Tablet Portrait (iPad Air, iPad Pro 11"/12.9"/13", Surface Pro, Galaxy Tab: min-height 1020px) */
+@media (min-width: 768px) and (max-width: 1024px) and (min-height: 1020px),
+       (min-width: 1025px) and (max-width: 1200px) and (min-height: 1020px) and (orientation: portrait) {
     #hero-boy-stage {
-        height: clamp(460px, 58dvh, 720px) !important;
-        max-height: 62dvh !important;
+        height: min(60dvh, 96vw, 880px) !important;
+        max-height: 64dvh !important;
     }
 }
 
-/* Tablet Landscape (iPad Mini/Air/Pro & Galaxy Tab in Landscape: 820px-1368px, touch device, height 521px-950px) */
-@media (min-width: 820px) and (max-width: 1368px) and (max-height: 950px) and (min-height: 521px) and (orientation: landscape) and (hover: none) and (pointer: coarse) {
+/* Large Tablet Portrait Sizing (Surface Pro 7/10, iPad Pro 12.9/13, Galaxy Tab Ultra: 900px - 1200px) */
+@media (min-width: 900px) and (max-width: 1200px) and (min-height: 1000px) and (orientation: portrait) {
+    #hero-grid-container {
+        padding: clamp(16px, 2.2vh, 32px) clamp(28px, 4vw, 48px) 0 !important;
+    }
+
+    #hero-left-col {
+        padding-top: clamp(16px, 2.4vh, 38px) !important;
+    }
+
+    .hero-badge-container {
+        margin-bottom: clamp(14px, 1.8vh, 22px) !important;
+    }
+
+    .hero-badge-pill {
+        font-size: clamp(14px, 1.55vw, 17px) !important;
+        padding: 8px 22px !important;
+    }
+
+    .hero-headline-h1,
+    .hero-title-line,
+    .hero-title-easier {
+        font-size: clamp(44px, 5.2vw, 64px) !important;
+        line-height: 1.08 !important;
+    }
+
+    .hero-headline-h1.hero-heading-long,
+    .hero-headline-h1.hero-heading-long .hero-title-line,
+    .hero-headline-h1.hero-heading-long .hero-title-easier {
+        font-size: clamp(34px, 4vw, 48px) !important;
+        line-height: 1.1 !important;
+    }
+
+    .hero-headline-h1.hero-heading-xlong,
+    .hero-headline-h1.hero-heading-xlong .hero-title-line,
+    .hero-headline-h1.hero-heading-xlong .hero-title-easier {
+        font-size: clamp(30px, 3.35vw, 38px) !important;
+        line-height: 1.14 !important;
+    }
+
+    #hero-right-col {
+        padding-top: clamp(14px, 2.2vh, 34px) !important;
+        gap: clamp(12px, 1.7vh, 22px) !important;
+    }
+
+    .hero-book-svg {
+        width: clamp(82px, 8.5vw, 108px) !important;
+    }
+
+    .hero-airplane-svg {
+        width: clamp(168px, 17vw, 220px) !important;
+    }
+
+    #hero-right-col .hero-tagline-wrap p {
+        font-size: clamp(17px, 1.8vw, 22px) !important;
+    }
+
+    #hero-right-col .hero-tagline-wrap svg {
+        width: clamp(150px, 15.5vw, 200px) !important;
+    }
+}
+
+/* Tablet Landscape (iPad Mini/Air/Pro & Galaxy Tab in Landscape: 820px-1440px, touch device, height 521px-1100px) */
+@media (min-width: 820px) and (max-width: 1440px) and (max-height: 1100px) and (min-height: 521px) and (orientation: landscape) and (hover: none) and (pointer: coarse) {
     #hero-grid-container {
         display: grid !important;
         grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
         grid-template-rows: 1fr !important;
         align-items: center !important;
-        padding: 4px 28px 0 !important;
+        padding: 4px clamp(24px, 3vw, 44px) 0 !important;
     }
 
     #hero-left-col {
         grid-column: 1 / span 5 !important;
         grid-row: 1 !important;
-        max-width: clamp(270px, 30vw, 380px) !important;
+        max-width: clamp(280px, 34vw, 460px) !important;
         align-self: center !important;
         padding-top: 0 !important;
         padding-bottom: 24px !important;
@@ -1033,19 +1120,19 @@ body.page-home .page-wrapper {
     .hero-headline-h1,
     .hero-title-line,
     .hero-title-easier {
-        font-size: clamp(32px, 3.8vw, 52px) !important;
+        font-size: clamp(32px, 3.8vw, 56px) !important;
     }
 
     .hero-headline-h1.hero-heading-long,
     .hero-headline-h1.hero-heading-long .hero-title-line,
     .hero-headline-h1.hero-heading-long .hero-title-easier {
-        font-size: clamp(24px, 2.8vw, 38px) !important;
+        font-size: clamp(24px, 2.8vw, 42px) !important;
     }
 
     .hero-headline-h1.hero-heading-xlong,
     .hero-headline-h1.hero-heading-xlong .hero-title-line,
     .hero-headline-h1.hero-heading-xlong .hero-title-easier {
-        font-size: clamp(17.5px, 1.98vw, 25.5px) !important;
+        font-size: clamp(16.5px, 1.8vw, 26px) !important;
         line-height: 1.14 !important;
     }
 
@@ -1053,13 +1140,13 @@ body.page-home .page-wrapper {
         grid-column: 9 / span 4 !important;
         grid-row: 1 !important;
         align-self: center !important;
-        height: min(70dvh, 480px) !important;
+        height: min(70dvh, 560px) !important;
         justify-content: space-between !important;
     }
 
     #hero-boy-stage {
-        height: clamp(310px, 74dvh, 640px) !important;
-        max-height: 76dvh !important;
+        height: clamp(310px, 76dvh, 760px) !important;
+        max-height: 78dvh !important;
     }
 }
 
@@ -2085,7 +2172,9 @@ body.page-home .page-wrapper {
 }
 
 /* Prevent iOS Safari zoom-on-focus on touch devices */
-@media (max-width: 1024px) {
+@media (max-width: 1024px),
+       (min-width: 600px) and (max-width: 1200px) and (orientation: portrait),
+       (min-width: 600px) and (max-width: 1440px) and (hover: none) and (pointer: coarse) {
     .contact-form-card input,
     .contact-form-card textarea {
         font-size: 16px !important;
@@ -2181,9 +2270,10 @@ body.page-home .page-wrapper {
 }
 
 /* ==========================================================================
-   13. SUBPAGES — TABLETS (600px - 1024px & Touch Landscape)
+   13. SUBPAGES — TABLETS (600px - 1200px Portrait & Touch Landscape)
    ========================================================================== */
-@media (max-width: 1024px) {
+@media (max-width: 1024px),
+       (min-width: 600px) and (max-width: 1200px) and (orientation: portrait) {
     .about-hero-container,
     .why-hero-container,
     .contact-hero-container {
@@ -2212,6 +2302,243 @@ body.page-home .page-wrapper {
 
     .contact-form-card {
         max-width: 720px;
+    }
+}
+
+/* Tablet Portrait Typography & Spacing (600px - 899px, height > 520px) */
+@media (min-width: 600px) and (max-width: 899px) and (min-height: 521px) {
+    .about-hero-title {
+        font-size: clamp(32px, 4.8vw, 44px) !important;
+        line-height: 1.14 !important;
+    }
+
+    .about-hero-desc {
+        font-size: clamp(15px, 2.05vw, 17.5px) !important;
+        line-height: 1.56 !important;
+        max-width: 100% !important;
+    }
+
+    .about-stat-value {
+        font-size: clamp(21px, 2.9vw, 26px) !important;
+    }
+
+    .about-stat-label {
+        font-size: clamp(11.5px, 1.6vw, 13.5px) !important;
+    }
+
+    .why-cards-grid {
+        max-width: 100%;
+        gap: 14px;
+    }
+
+    .why-card-title {
+        font-size: clamp(14px, 1.9vw, 16px);
+    }
+
+    .why-card-desc {
+        font-size: clamp(12px, 1.6vw, 14px);
+    }
+
+    .vm-hero-title,
+    .faq-hero-title {
+        font-size: clamp(30px, 4.5vw, 40px) !important;
+    }
+
+    .vm-hero-desc,
+    .faq-hero-desc {
+        font-size: clamp(14.5px, 2vw, 17px) !important;
+    }
+
+    .vm-card {
+        padding: 20px 24px;
+    }
+
+    .vm-card-title {
+        font-size: clamp(19px, 2.5vw, 22px);
+    }
+
+    .vm-card-subtitle {
+        font-size: clamp(12px, 1.6vw, 14px);
+    }
+
+    .vm-card-desc {
+        font-size: clamp(13.5px, 1.8vw, 15.5px);
+    }
+
+    .vm-point-text {
+        font-size: clamp(13px, 1.7vw, 15px);
+    }
+
+    .faq-card-btn {
+        padding: 14px 20px;
+    }
+
+    .faq-card-question {
+        font-size: clamp(15px, 2vw, 17.5px);
+    }
+
+    .faq-card-answer {
+        font-size: clamp(13.5px, 1.8vw, 15.5px);
+        padding: 8px 20px 16px;
+    }
+}
+
+/* Large Tablet Portrait Sizing (900px - 1200px, portrait, height > 520px: Surface Pro, iPad Pro 12.9/13, Galaxy Tab Ultra) */
+@media (min-width: 900px) and (max-width: 1200px) and (min-height: 521px) and (orientation: portrait) {
+    .about-hero-container,
+    .why-hero-container,
+    .contact-hero-container {
+        max-width: min(90vw, 920px);
+        gap: clamp(24px, 3.2vh, 40px);
+        padding: clamp(24px, 3vh, 40px) clamp(28px, 4vw, 48px) clamp(36px, 4.5vh, 56px);
+    }
+
+    .about-left-col,
+    .why-left-col,
+    .contact-left-col {
+        gap: clamp(14px, 2vh, 22px);
+    }
+
+    .about-hero-title {
+        font-size: clamp(40px, 4.4vw, 52px) !important;
+        line-height: 1.13 !important;
+    }
+
+    .about-hero-desc {
+        font-size: clamp(16.5px, 1.75vw, 19.5px) !important;
+        line-height: 1.58 !important;
+        max-width: 100% !important;
+    }
+
+    .about-stats-row {
+        gap: clamp(24px, 3.5vw, 44px);
+    }
+
+    .about-stat-icon {
+        width: 28px !important;
+        height: 28px !important;
+    }
+
+    .about-stat-value {
+        font-size: clamp(24px, 2.6vw, 30px) !important;
+    }
+
+    .about-stat-label {
+        font-size: clamp(12.5px, 1.35vw, 14.5px) !important;
+    }
+
+    .about-illustration-box,
+    .why-illustration-box {
+        max-width: 560px;
+    }
+
+    .about-illustration-box img,
+    .why-illustration-box img {
+        max-height: clamp(320px, 38dvh, 480px);
+    }
+
+    .why-cards-grid {
+        max-width: 100%;
+        gap: 16px;
+    }
+
+    .why-feature-card {
+        padding: 16px 20px;
+        gap: 14px;
+        border-radius: 20px;
+    }
+
+    .why-card-icon-wrap {
+        width: 48px;
+        height: 48px;
+        min-width: 48px;
+    }
+
+    .why-card-title {
+        font-size: clamp(15.5px, 1.65vw, 18px);
+    }
+
+    .why-card-desc {
+        font-size: clamp(13px, 1.4vw, 15px);
+    }
+
+    .vm-hero-container {
+        max-width: min(90vw, 920px);
+        gap: clamp(18px, 2.4vh, 30px);
+        padding: clamp(20px, 2.8vh, 36px) clamp(24px, 4vw, 44px);
+    }
+
+    .vm-hero-title,
+    .faq-hero-title {
+        font-size: clamp(38px, 4.2vw, 48px) !important;
+    }
+
+    .vm-hero-desc,
+    .faq-hero-desc {
+        font-size: clamp(16px, 1.75vw, 19px) !important;
+        max-width: 820px !important;
+    }
+
+    .vm-cards-grid {
+        max-width: 860px;
+        gap: 22px;
+    }
+
+    .vm-card {
+        padding: 24px 28px;
+    }
+
+    .vm-card-icon-wrap {
+        width: 54px;
+        height: 54px;
+    }
+
+    .vm-card-title {
+        font-size: clamp(21px, 2.2vw, 25px);
+    }
+
+    .vm-card-subtitle {
+        font-size: clamp(13px, 1.4vw, 15px);
+    }
+
+    .vm-card-desc {
+        font-size: clamp(14.5px, 1.55vw, 16.5px);
+    }
+
+    .vm-point-text {
+        font-size: clamp(14px, 1.5vw, 16px);
+    }
+
+    .faq-hero-container {
+        max-width: min(90vw, 920px);
+        gap: clamp(18px, 2.4vh, 28px);
+        padding: clamp(20px, 2.8vh, 36px) clamp(24px, 4vw, 44px);
+    }
+
+    .faq-accordion-list {
+        gap: 12px;
+    }
+
+    .faq-card-btn {
+        padding: 16px 24px;
+    }
+
+    .faq-card-question {
+        font-size: clamp(16.5px, 1.75vw, 19px);
+    }
+
+    .faq-card-answer {
+        font-size: clamp(14.5px, 1.5vw, 16.5px);
+        padding: 8px 24px 18px;
+    }
+
+    .contact-hero-title {
+        font-size: clamp(42px, 5vw, 58px) !important;
+    }
+
+    .contact-form-card {
+        max-width: 780px;
+        padding: 28px 32px !important;
     }
 }
 
@@ -2265,19 +2592,25 @@ body.page-home .page-wrapper {
     }
 }
 
-/* Tablet Landscape (820px - 1200px wide, landscape, height >= 521px): restore 2-column grid cleanly */
-@media (min-width: 820px) and (max-width: 1024px) and (orientation: landscape) and (min-height: 521px) {
+/* Tablet Landscape (820px - 1440px wide, landscape, height >= 521px): restore 2-column grid cleanly */
+@media (min-width: 820px) and (max-width: 1024px) and (orientation: landscape) and (min-height: 521px),
+       (min-width: 820px) and (max-width: 1440px) and (max-height: 1100px) and (min-height: 521px) and (orientation: landscape) and (hover: none) and (pointer: coarse) {
     .about-hero-container,
     .why-hero-container,
     .contact-hero-container {
         grid-template-columns: 1.1fr 0.9fr;
-        max-width: 100%;
-        gap: 28px;
+        max-width: min(94vw, 1280px);
+        gap: clamp(20px, 3vw, 40px);
+    }
+
+    .about-illustration-box img,
+    .why-illustration-box img {
+        max-height: min(56dvh, 420px);
     }
 
     .vm-cards-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        max-width: 100%;
+        max-width: min(94vw, 1220px);
     }
 }
 
