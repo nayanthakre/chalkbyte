@@ -834,6 +834,23 @@ body.page-home .page-wrapper {
     }
 }
 
+#hero-boy-stage::before {
+    content: '';
+    position: absolute;
+    inset: 4% 10% 0 10%;
+    z-index: 0;
+    pointer-events: none;
+    border-radius: 50%;
+    background: radial-gradient(
+        ellipse 66% 62% at 50% 56%,
+        rgba(255, 255, 255, 0.38) 0%,
+        rgba(235, 246, 255, 0.19) 48%,
+        rgba(255, 255, 255, 0) 78%
+    );
+    filter: blur(28px);
+    transform: translateZ(0);
+}
+
 #hero-boy-stage #gazeCanvas,
 #hero-boy-stage .stage-poster {
     position: absolute;
@@ -842,6 +859,7 @@ body.page-home .page-wrapper {
     height: 100%;
     object-fit: contain;
     object-position: bottom center;
+    filter: drop-shadow(0 0 20px rgba(255, 255, 255, 0.36));
 }
 
 /* Left Column: Headline and Badges */
@@ -966,9 +984,9 @@ body.page-home .page-wrapper {
     inset: 0;
     z-index: 2;
     background: transparent;
-    /* Keep crisp character edges; avoid CSS filters/blur that soften WEBP frames */
+    /* Keep crisp character edges with subtle white contour shadow for blue-on-blue separation */
     image-rendering: auto;
-    filter: none;
+    filter: drop-shadow(0 0 20px rgba(255, 255, 255, 0.36));
     transform: translateZ(0);
     backface-visibility: hidden;
 }
