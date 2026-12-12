@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/webapp/logo.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Chalkbyte — CBSE Class 6 Learning App</title>
+    <meta name="description" content="Chalkbyte - Premier CBSE Class 6 learning platform featuring NCERT solutions, expert video lectures, smart notes, animated visual explainers, comic manga summaries, and practice worksheets." />
+    <meta name="theme-color" content="#0F2744" />
+    <script>
+      (function () {
+        try {
+          var isAdminPath = /(^|\/)(admin|school-admin)(\/|$)/.test(window.location.pathname || '');
+          var saved = isAdminPath
+            ? localStorage.getItem('chalkbyte_admin_theme_mode')
+            : (localStorage.getItem('chalkbyte_student_theme_mode') || localStorage.getItem('chalkbyte_theme_mode'));
+          document.documentElement.setAttribute('data-theme-scope', isAdminPath ? 'admin' : 'student');
+          if (saved === 'dark') {
+            document.documentElement.classList.add('dark');
+            document.documentElement.setAttribute('data-theme', 'dark');
+            document.documentElement.style.colorScheme = 'dark';
+            document.documentElement.style.backgroundColor = '#000000';
+          } else {
+            document.documentElement.classList.remove('dark');
+            document.documentElement.setAttribute('data-theme', 'light');
+            document.documentElement.style.colorScheme = 'light';
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://chalkbyte.b-cdn.net" crossorigin>
+    <link rel="preconnect" href="https://firebasestorage.googleapis.com" crossorigin>
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+    <link rel="dns-prefetch" href="https://chalkbyte.b-cdn.net">
+    <link rel="dns-prefetch" href="https://firebasestorage.googleapis.com">
+    <link rel="dns-prefetch" href="https://firestore.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>:not(.manga-outer-scrollbar):not(.notes-outer-scrollbar):not(.admin-login-auto-scroll){scrollbar-width:none!important;-ms-overflow-style:none!important}:not(.manga-outer-scrollbar):not(.notes-outer-scrollbar):not(.admin-login-auto-scroll)::-webkit-scrollbar{background:0 0!important;width:0!important;height:0!important;display:none!important}</style>
+    <script type="module" crossorigin src="/webapp/assets/index-Bkf3X0Ib.js"></script>
+    <link rel="stylesheet" crossorigin href="/webapp/assets/index-OP8qOMGN.css">
+  </head>
+  <body class="bg-slate-100 min-h-screen text-slate-800 antialiased selection:bg-blue-100 selection:text-blue-900">
+    <div id="root"></div>
+  </body>
+</html>
+

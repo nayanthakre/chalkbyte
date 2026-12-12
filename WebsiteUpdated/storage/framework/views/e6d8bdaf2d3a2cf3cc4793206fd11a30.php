@@ -43,46 +43,53 @@
         <main class="flex-1 min-h-0 w-full flex flex-col justify-between overflow-hidden">
             <section id="home" class="relative flex-1 min-h-0 flex flex-col justify-between overflow-hidden select-none" style="touch-action: none; -webkit-tap-highlight-color: transparent;">
                 
-                <div id="hero-grid-container" class="max-w-[1440px] w-full mx-auto px-4 min-[360px]:px-5 sm:px-8 lg:px-12 relative z-10 flex-1 min-h-0 flex flex-col md:grid md:grid-cols-12 md:items-stretch lg:items-center justify-between gap-1 sm:gap-4 md:gap-2 lg:gap-4 pt-1 sm:pt-4 md:pt-4 lg:pt-2">
+                <div id="hero-grid-container" class="hero-grid-container max-w-[1440px] w-full mx-auto px-4 sm:px-8 lg:px-12 relative z-10 flex-1 min-h-0">
 
                     
-                    <div id="hero-left-col" class="shrink-0 flex flex-col items-start text-left pt-2 min-[360px]:pt-6 min-[414px]:pt-8 md:pt-4 md:pb-0 lg:self-center lg:pb-16 z-20 md:col-span-6 lg:col-span-5 xl:col-span-4">
-                        <div class="hero-stagger hero-badge-container mb-2.5 min-[360px]:mb-3.5 sm:mb-4 lg:mb-6" style="opacity: 1;">
-                            <span class="inline-flex items-center px-3.5 py-1.5 min-[360px]:px-4.5 min-[360px]:py-1.5 md:px-5 md:py-2 rounded-full border border-white/40 bg-white/10 backdrop-blur-sm text-white text-[11px] min-[360px]:text-[12px] min-[414px]:text-[13px] sm:text-[13px] md:text-[15px] font-semibold tracking-wide shadow-sm">
+                    <div id="hero-left-col" class="hero-left-col shrink-0 flex flex-col items-start text-left z-20">
+                        <div class="hero-stagger hero-badge-container" style="opacity: 1;">
+                            <span class="hero-badge-pill inline-flex items-center rounded-full border border-white/40 bg-white/10 backdrop-blur-sm text-white font-semibold tracking-wide shadow-sm">
                                 <span><?php echo e($hero->badge_text ?? 'NEXT-GEN LEARNING PLATFORM'); ?></span>
                             </span>
                         </div>
 
                         <?php
-                            $heroHeading = $hero->heading ?? "YOUR DAY JUST\nGOT A LITTLE\nEASIER.";
-                            if (str_contains($heroHeading, '<span') || str_contains($heroHeading, '<br')) {
-                                $formattedHeadline = $heroHeading;
+                            $rawHeroHeading = $hero->heading ?? "YOUR DAY JUST\nGOT A LITTLE\nEASIER.";
+                            if (str_contains($rawHeroHeading, '<span') || str_contains($rawHeroHeading, '<br')) {
+                                $plainHeroText = trim(preg_replace('/\s+/', ' ', strip_tags($rawHeroHeading)));
+                                $isLongHeading = mb_strlen($plainHeroText) > 36;
+                                $isExtraLongHeading = mb_strlen($plainHeroText) > 58;
+                                $formattedHeadline = $rawHeroHeading;
                             } else {
-                                $lines = explode("\n", str_replace(["\r\n", "\r"], "\n", $heroHeading));
-                                if (count($lines) === 1) {
-                                    $words = explode(' ', trim($heroHeading));
-                                    if (count($words) >= 4) {
-                                        $lastWord = array_pop($words);
-                                        $mid = (int) ceil(count($words) / 2);
-                                        $line1 = implode(' ', array_slice($words, 0, $mid));
-                                        $line2 = implode(' ', array_slice($words, $mid));
-                                        $formattedHeadline = '<span class="hero-title-line">' . e($line1) . '</span><span class="hero-title-line">' . e($line2) . '</span><span class="hero-title-easier">' . e($lastWord) . '</span>';
-                                    } else {
-                                        $formattedHeadline = '<span class="hero-title-easier">' . e($heroHeading) . '</span>';
-                                    }
-                                } else {
-                                    $lastLine = array_pop($lines);
-                                    $formattedHeadline = '';
-                                    foreach ($lines as $line) {
-                                        if (trim($line) !== '') {
-                                            $formattedHeadline .= '<span class="hero-title-line">' . e($line) . '</span>';
+                                // Ensure every dot followed by a word starts the next word on a new line
+                                $normalizedHeading = str_replace(["\r\n", "\r"], "\n", trim($rawHeroHeading));
+                                $normalizedHeading = preg_replace('/\.(?:\s*)(?=[A-Za-z])/u', ".\n", $normalizedHeading);
+
+                                $plainHeroText = trim(preg_replace('/\s+/', ' ', $normalizedHeading));
+                                $isLongHeading = mb_strlen($plainHeroText) > 36;
+                                $isExtraLongHeading = mb_strlen($plainHeroText) > 58;
+
+                                $lines = array_values(array_filter(array_map('trim', explode("\n", $normalizedHeading)), fn ($l) => $l !== ''));
+                                $lastIndex = count($lines) - 1;
+                                $formattedHeadline = '';
+
+                                foreach ($lines as $idx => $line) {
+                                    if ($idx === $lastIndex) {
+                                        $words = preg_split('/\s+/', $line);
+                                        if (count($words) >= 3) {
+                                            $lastWord = array_pop($words);
+                                            $rest = implode(' ', $words);
+                                            $formattedHeadline .= '<span class="hero-title-block"><span class="hero-title-line">' . e($rest) . '</span> <span class="hero-title-easier">' . e($lastWord) . '</span></span>';
+                                        } else {
+                                            $formattedHeadline .= '<span class="hero-title-block"><span class="hero-title-easier">' . e($line) . '</span></span>';
                                         }
+                                    } else {
+                                        $formattedHeadline .= '<span class="hero-title-block hero-title-line">' . e($line) . '</span>';
                                     }
-                                    $formattedHeadline .= '<span class="hero-title-easier">' . e($lastLine) . '</span>';
                                 }
                             }
                         ?>
-                        <h1 class="hero-stagger uppercase font-extrabold tracking-tight" style="opacity: 1;">
+                        <h1 class="hero-stagger hero-headline-h1 uppercase font-extrabold tracking-tight <?php echo e($isLongHeading ? 'hero-heading-long' : ''); ?> <?php echo e($isExtraLongHeading ? 'hero-heading-xlong' : ''); ?>" style="opacity: 1;">
                             <?php echo $formattedHeadline; ?>
 
                         </h1>
@@ -180,27 +187,22 @@
             if (mobileNavToggle && mobileNavMenu) {
                 mobileNavToggle.addEventListener('click', (e) => {
                     e.stopPropagation();
-                    mobileNavMenu.classList.toggle('open');
+                    const isOpen = mobileNavMenu.classList.toggle('open');
+                    mobileNavToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
                 });
 
                 document.addEventListener('click', (e) => {
                     if (!mobileNavMenu.contains(e.target) && !mobileNavToggle.contains(e.target)) {
                         mobileNavMenu.classList.remove('open');
+                        mobileNavToggle.setAttribute('aria-expanded', 'false');
                     }
                 });
             }
 
-            // Prevent unwanted vertical viewport shift/scroll on tablets during rotation or UI collapse
-            window.addEventListener('resize', () => {
-                if (window.innerWidth >= 600) {
-                    window.scrollTo(0, 0);
-                }
-            }, { passive: true });
-            window.addEventListener('orientationchange', () => {
-                if (window.innerWidth >= 600) {
-                    window.scrollTo(0, 0);
-                }
-            }, { passive: true });
+            // Keep single-screen home view anchored cleanly during rotation/resize
+            const lockHomeTop = () => window.scrollTo(0, 0);
+            window.addEventListener('resize', lockHomeTop, { passive: true });
+            window.addEventListener('orientationchange', lockHomeTop, { passive: true });
         })();
     </script>
 </body>

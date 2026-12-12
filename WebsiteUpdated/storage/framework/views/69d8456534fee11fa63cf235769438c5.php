@@ -54,8 +54,20 @@ unset($__defined_vars); ?>
             <h1 class="about-hero-title text-3xl min-[360px]:text-[34px] sm:text-4xl md:text-5xl lg:text-[54px] xl:text-[60px] font-black text-white tracking-tight leading-[1.12]">
                 <?php
                     $whyHeading = $section->heading ?? "Why <span class=\"text-[#68C2FF] drop-shadow-[0_0_28px_rgba(104,194,255,0.45)]\">Chalkbyte?</span>";
-                    if (!str_contains($whyHeading, '<span') && str_contains($whyHeading, 'Chalkbyte?')) {
-                        $whyHeading = str_replace('Chalkbyte?', '<span class="text-[#68C2FF] drop-shadow-[0_0_28px_rgba(104,194,255,0.45)]">Chalkbyte?</span>', $whyHeading);
+                    if (!str_contains($whyHeading, '<span')) {
+                        if (str_contains($whyHeading, 'Chalkbyte?')) {
+                            $whyHeading = str_replace('Chalkbyte?', '<span class="text-[#68C2FF] drop-shadow-[0_0_28px_rgba(104,194,255,0.45)]">Chalkbyte?</span>', $whyHeading);
+                        } else {
+                            $words = preg_split('/\s+/', trim($whyHeading));
+                            $highlightCount = count($words) >= 4 ? 2 : (count($words) >= 2 ? 1 : 0);
+                            if ($highlightCount > 0) {
+                                $tail = implode(' ', array_slice($words, -$highlightCount));
+                                $head = implode(' ', array_slice($words, 0, count($words) - $highlightCount));
+                                $whyHeading = e($head) . ' <span class="text-[#68C2FF] drop-shadow-[0_0_28px_rgba(104,194,255,0.45)]">' . e($tail) . '</span>';
+                            } else {
+                                $whyHeading = e($whyHeading);
+                            }
+                        }
                     }
                 ?>
                 <?php echo $whyHeading; ?>

@@ -81,27 +81,17 @@
             if (mobileNavToggle && mobileNavMenu) {
                 mobileNavToggle.addEventListener('click', (e) => {
                     e.stopPropagation();
-                    mobileNavMenu.classList.toggle('open');
+                    const isOpen = mobileNavMenu.classList.toggle('open');
+                    mobileNavToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
                 });
 
                 document.addEventListener('click', (e) => {
                     if (!mobileNavMenu.contains(e.target) && !mobileNavToggle.contains(e.target)) {
                         mobileNavMenu.classList.remove('open');
+                        mobileNavToggle.setAttribute('aria-expanded', 'false');
                     }
                 });
             }
-
-            // Prevent unwanted vertical viewport shift/scroll on tablets and lock to top
-            const lockToTopOnTablets = () => {
-                if (window.innerWidth >= 600) {
-                    window.scrollTo(0, 0);
-                    if (document.documentElement) document.documentElement.scrollTop = 0;
-                    if (document.body) document.body.scrollTop = 0;
-                }
-            };
-            window.addEventListener('orientationchange', lockToTopOnTablets, { passive: true });
-            window.addEventListener('resize', lockToTopOnTablets, { passive: true });
-            window.addEventListener('load', lockToTopOnTablets, { passive: true });
         })();
     </script>
 

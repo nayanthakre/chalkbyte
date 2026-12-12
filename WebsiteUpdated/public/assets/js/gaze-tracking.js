@@ -43,19 +43,32 @@
     configureCtx(ctx);
     configureCtx(offCtx);
 
+    let hasDrawnOnce = false;
+
     function syncCanvasResolution() {
         const dpr = Math.min(2, window.devicePixelRatio || 1);
-        const cssW = canvas.clientWidth || LOGIC_SIZE;
-        const cssH = canvas.clientHeight || LOGIC_SIZE;
+        const cssW = canvas.clientWidth || stage.clientWidth || LOGIC_SIZE;
+        const cssH = canvas.clientHeight || stage.clientHeight || LOGIC_SIZE;
         const tw = Math.max(1, Math.round(cssW * dpr));
         const th = Math.max(1, Math.round(cssH * dpr));
-        if (canvas.width !== tw || canvas.height !== th) {
+        const sizeChanged = canvas.width !== tw || canvas.height !== th;
+        if (sizeChanged) {
             canvas.width = tw;
             canvas.height = th;
             configureCtx(ctx);
         }
         // Map drawing so logical coords stay 0..500 regardless of backing-store size
         ctx.setTransform(tw / LOGIC_SIZE, 0, 0, th / LOGIC_SIZE, 0, 0);
+
+        if (sizeChanged && hasDrawnOnce) {
+            // Assigning canvas.width/height clears the backing store; immediately restore last frame
+            ctx.save();
+            ctx.globalAlpha = 1;
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.drawImage(offCanvas, 0, 0, LOGIC_SIZE, LOGIC_SIZE);
+            ctx.restore();
+            lastDrawnKey = '';
+        }
     }
     syncCanvasResolution();
 
@@ -140,7 +153,7 @@
 
     function hidePosterFallback() {
         // Hide immediately — fading poster under canvas causes a second visible face
-        if (posterFallback) {
+        if (posterFallback && canvas.clientWidth > 0 && canvas.clientHeight > 0) {
             posterFallback.style.opacity = '0';
             posterFallback.style.visibility = 'hidden';
             posterFallback.style.pointerEvents = 'none';
@@ -149,8 +162,19 @@
     }
 
     centerFrameImg.onload = () => {
-        if (currentPoseKey === 'centre') drawPose('centre');
+        if (currentPoseKey === 'centre') {
+            lastDrawnKey = '';
+            drawPose('centre');
+        }
     };
+    if (posterFallback) {
+        posterFallback.addEventListener('load', () => {
+            if (!hasDrawnOnce && currentPoseKey === 'centre') {
+                lastDrawnKey = '';
+                drawPose('centre');
+            }
+        });
+    }
 
     /**
      * 360° clockwise from Right=0:
@@ -229,54 +253,67 @@
 
     spriteSheet.onload = () => {
         spriteSheetLoaded = true;
+        lastDrawnKey = '';
         if (currentPoseKey === 'centre') drawPose('centre');
         else drawPose(currentPoseKey, currentFrame);
+        startDensePreload();
+    };
+    spriteSheet.onerror = () => {
+        startDensePreload();
     };
     spriteSheet.src = spriteSheetSrc.includes('?')
         ? `${spriteSheetSrc}&v=${STRIP_ASSET_VER}`
         : `${spriteSheetSrc}?v=${STRIP_ASSET_VER}`;
 
-    for (let i = 0; i < TOTAL_FRAMES; i++) {
-        const img = new Image();
-        img.src = `${framesDir}/frame_${String(i).padStart(3, '0')}.webp?v=${STRIP_ASSET_VER}`;
-        const commit = () => {
-            frameCache[i] = img;
-            framesLoadedCount++;
-        };
-        if (typeof img.decode === 'function') {
-            img.decode().then(commit).catch(commit);
-        } else {
-            img.onload = commit;
-        }
-    }
+    // Controlled background preload queue so single-threaded dev servers & mobile radios never drop sockets
+    let densePreloadStarted = false;
+    function startDensePreload() {
+        if (densePreloadStarted) return;
+        densePreloadStarted = true;
 
-    for (let i = 0; i < H_STRIP_COUNT; i++) {
-        const img = new Image();
-        img.src = `${horizontalDir}/h_${String(i).padStart(2, '0')}.webp?v=${STRIP_ASSET_VER}`;
-        const commit = () => {
-            horizontalCache[i] = img;
-            horizontalLoaded++;
-        };
-        if (typeof img.decode === 'function') {
-            img.decode().then(commit).catch(commit);
-        } else {
-            img.onload = commit;
+        const queue = [];
+        for (let i = 0; i < H_STRIP_COUNT; i++) {
+            queue.push({
+                src: `${horizontalDir}/h_${String(i).padStart(2, '0')}.webp?v=${STRIP_ASSET_VER}`,
+                onDone: (img) => { horizontalCache[i] = img; horizontalLoaded++; }
+            });
         }
-    }
+        for (let i = 0; i < V_STRIP_COUNT; i++) {
+            queue.push({
+                src: `${verticalDir}/v_${String(i).padStart(2, '0')}.webp?v=${STRIP_ASSET_VER}`,
+                onDone: (img) => { verticalCache[i] = img; verticalLoaded++; }
+            });
+        }
+        for (let i = 0; i < TOTAL_FRAMES; i++) {
+            queue.push({
+                src: `${framesDir}/frame_${String(i).padStart(3, '0')}.webp?v=${STRIP_ASSET_VER}`,
+                onDone: (img) => { frameCache[i] = img; framesLoadedCount++; }
+            });
+        }
 
-    for (let i = 0; i < V_STRIP_COUNT; i++) {
-        const img = new Image();
-        img.src = `${verticalDir}/v_${String(i).padStart(2, '0')}.webp?v=${STRIP_ASSET_VER}`;
-        const commit = () => {
-            verticalCache[i] = img;
-            verticalLoaded++;
-        };
-        if (typeof img.decode === 'function') {
-            img.decode().then(commit).catch(commit);
-        } else {
-            img.onload = commit;
+        let cursor = 0;
+        const CONCURRENCY = 6;
+        function pump() {
+            if (cursor >= queue.length) return;
+            const job = queue[cursor++];
+            const img = new Image();
+            const finish = () => {
+                job.onDone(img);
+                pump();
+            };
+            img.onload = () => {
+                if (typeof img.decode === 'function') {
+                    img.decode().then(finish).catch(finish);
+                } else {
+                    finish();
+                }
+            };
+            img.onerror = finish;
+            img.src = job.src;
         }
+        for (let w = 0; w < CONCURRENCY; w++) pump();
     }
+    setTimeout(startDensePreload, 350);
 
     function getSideFullPx() {
         return Math.min(260, Math.max(170, window.innerWidth * 0.18));
@@ -375,6 +412,7 @@
         ctx.globalAlpha = 1;
         ctx.globalCompositeOperation = 'source-over';
         ctx.drawImage(offCanvas, 0, 0, LOGIC_SIZE, LOGIC_SIZE);
+        hasDrawnOnce = true;
         hidePosterFallback();
     }
 
@@ -901,6 +939,24 @@
         startAnimation();
     }
 
+    function onTouchStart(e) {
+        if (e.touches && e.touches[0]) {
+            rawMouseX = e.touches[0].clientX;
+            rawMouseY = e.touches[0].clientY;
+            lastPointerTime = performance.now();
+            if (!hasUserMovedMouse) {
+                hasUserMovedMouse = true;
+                updateStageRect();
+                const c = getHeadCenter();
+                smoothMouseX = c.x;
+                smoothMouseY = c.y;
+                mouseInitialized = true;
+            }
+            isMouseActive = true;
+            startAnimation();
+        }
+    }
+
     function onTouchMove(e) {
         if (e.touches && e.touches[0]) {
             rawMouseX = e.touches[0].clientX;
@@ -921,12 +977,19 @@
 
     window.addEventListener('mousemove', onPointerMove, { passive: true });
     window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
     window.addEventListener('touchmove', onTouchMove, { passive: true });
     window.addEventListener('touchend', onTouchEnd, { passive: true });
     document.addEventListener('mouseleave', onPointerLeave);
     document.addEventListener('mouseenter', onPointerEnter);
     window.addEventListener('resize', updateStageRect, { passive: true });
+    window.addEventListener('orientationchange', updateStageRect, { passive: true });
+    window.addEventListener('load', updateStageRect, { passive: true });
     window.addEventListener('scroll', updateStageRect, { passive: true });
+    if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => updateStageRect());
+        ro.observe(stage);
+    }
 
     stage.addEventListener('click', () => lookCenter());
     stage.addEventListener('dblclick', (e) => {

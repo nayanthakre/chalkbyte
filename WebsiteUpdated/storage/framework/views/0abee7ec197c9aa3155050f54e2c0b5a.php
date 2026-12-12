@@ -47,12 +47,26 @@ unset($__defined_vars); ?>
 
             
             <h1 class="vm-hero-title text-3xl min-[360px]:text-[34px] sm:text-4xl md:text-5xl lg:text-[54px] xl:text-[58px] font-black text-white tracking-tight leading-[1.12]">
-                <?php if(!empty($visionMission?->heading)): ?>
-                    <?php echo e($visionMission->heading); ?>
+                <?php
+                    $vmHeading = $visionMission?->heading;
+                    if (!empty($vmHeading)) {
+                        if (!str_contains($vmHeading, '<span')) {
+                            $words = preg_split('/\s+/', trim($vmHeading));
+                            $highlightCount = count($words) >= 4 ? 2 : (count($words) >= 2 ? 1 : 0);
+                            if ($highlightCount > 0) {
+                                $tail = implode(' ', array_slice($words, -$highlightCount));
+                                $head = implode(' ', array_slice($words, 0, count($words) - $highlightCount));
+                                $vmHeading = e($head) . ' <span class="text-[#68C2FF] drop-shadow-[0_0_28px_rgba(104,194,255,0.45)]">' . e($tail) . '</span>';
+                            } else {
+                                $vmHeading = e($vmHeading);
+                            }
+                        }
+                    } else {
+                        $vmHeading = 'Driven by <span class="text-[#68C2FF] drop-shadow-[0_0_28px_rgba(104,194,255,0.45)]">Vision.</span> Powered by Our <span class="text-[#68C2FF] drop-shadow-[0_0_28px_rgba(104,194,255,0.45)]">Mission.</span>';
+                    }
+                ?>
+                <?php echo $vmHeading; ?>
 
-                <?php else: ?>
-                    Driven by <span class="text-[#68C2FF] drop-shadow-[0_0_28px_rgba(104,194,255,0.45)]">Vision.</span> Powered by Our <span class="text-[#68C2FF] drop-shadow-[0_0_28px_rgba(104,194,255,0.45)]">Mission.</span>
-                <?php endif; ?>
             </h1>
 
             
