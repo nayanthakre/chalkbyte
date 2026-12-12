@@ -456,8 +456,9 @@ body.page-home .page-wrapper {
 
 /* Switch to Mobile/Tablet Nav <= 1024px, Portrait Tablets <= 1200px, and Touch Tablets <= 1440px */
 @media (max-width: 1024px),
-       (min-width: 600px) and (max-width: 1200px) and (orientation: portrait),
-       (min-width: 600px) and (max-width: 1440px) and (hover: none) and (pointer: coarse) {
+(min-width: 600px) and (max-width: 1200px) and (orientation: portrait),
+(min-width: 600px) and (max-width: 1440px) and (hover: none) and (pointer: coarse) {
+
     .nav-links,
     .header-nav .nav-actions {
         display: none !important;
@@ -477,16 +478,58 @@ body.page-home .page-wrapper {
     }
 }
 
+/* Tablet Logo Sizing — Small Tablets (600px - 799px, height >= 521px: e.g. iPad Mini) */
+@media (min-width: 600px) and (max-width: 799px) and (min-height: 521px) {
+    .header-nav {
+        padding: 10px clamp(16px, 3vw, 32px);
+    }
+
+    .brand-logo-img {
+        height: clamp(74px, 9.8vw, 84px);
+        max-height: 86px;
+        max-width: 280px;
+    }
+
+    .header-nav-wrap.scrolled .brand-logo-img {
+        height: 62px;
+        max-height: 66px;
+    }
+}
+
+/* Tablet Logo Sizing — Normal Tablets (800px - 899px, height >= 521px: Galaxy Tab S7, iPad Air, iPad Pro 11") */
+@media (min-width: 800px) and (max-width: 899px) and (min-height: 521px) {
+    .header-nav {
+        padding: 12px clamp(16px, 3vw, 32px);
+    }
+
+    .brand-logo-img {
+        height: clamp(80px, 9.8vw, 90px);
+        max-height: 92px;
+        max-width: 300px;
+    }
+
+    .header-nav-wrap.scrolled .brand-logo-img {
+        height: 66px;
+        max-height: 70px;
+    }
+}
+
 /* Large Tablet Header Sizing (Surface Pro, iPad Pro 12.9/13, Galaxy Tab Ultra) */
-@media (min-width: 900px) and (max-width: 1200px) and (orientation: portrait),
-       (min-width: 900px) and (max-width: 1440px) and (hover: none) and (pointer: coarse) {
+@media (min-width: 900px) and (max-width: 1200px) and (min-height: 521px) and (orientation: portrait),
+(min-width: 900px) and (max-width: 1440px) and (min-height: 521px) and (hover: none) and (pointer: coarse) {
     .header-nav {
         padding: 14px clamp(24px, 3.5vw, 40px);
     }
 
     .brand-logo-img {
-        height: 60px;
-        max-height: 64px;
+        height: clamp(88px, 8.6vw, 100px);
+        max-height: 102px;
+        max-width: 320px;
+    }
+
+    .header-nav-wrap.scrolled .brand-logo-img {
+        height: 72px;
+        max-height: 76px;
     }
 
     .mobile-nav-toggle {
@@ -604,12 +647,10 @@ body.page-home .page-wrapper {
     z-index: 0;
     pointer-events: none;
     border-radius: 50%;
-    background: radial-gradient(
-        ellipse 66% 62% at 50% 56%,
-        rgba(255, 255, 255, 0.38) 0%,
-        rgba(235, 246, 255, 0.19) 48%,
-        rgba(255, 255, 255, 0) 78%
-    );
+    background: radial-gradient(ellipse 66% 62% at 50% 56%,
+            rgba(255, 255, 255, 0.38) 0%,
+            rgba(235, 246, 255, 0.19) 48%,
+            rgba(255, 255, 255, 0) 78%);
     filter: blur(28px);
     transform: translateZ(0);
 }
@@ -663,9 +704,12 @@ body.page-home .page-wrapper {
 }
 
 @keyframes doodleFloat {
-    0%, 100% {
+
+    0%,
+    100% {
         transform: translateY(0px) rotate(0deg);
     }
+
     50% {
         transform: translateY(-8px) rotate(1deg);
     }
@@ -929,7 +973,7 @@ body.page-home .page-wrapper {
    ========================================================================== */
 /* Tablet Portrait (600px - 1024px, height > 520px, and Large Portrait Tablets 1025px - 1200px) */
 @media (min-width: 600px) and (max-width: 1024px) and (min-height: 521px),
-       (min-width: 1025px) and (max-width: 1200px) and (min-height: 521px) and (orientation: portrait) {
+(min-width: 1025px) and (max-width: 1200px) and (min-height: 521px) and (orientation: portrait) {
     #hero-grid-container {
         display: grid !important;
         grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
@@ -1029,7 +1073,7 @@ body.page-home .page-wrapper {
 
 /* Tall Tablet Portrait (iPad Air, iPad Pro 11"/12.9"/13", Surface Pro, Galaxy Tab: min-height 1020px) */
 @media (min-width: 768px) and (max-width: 1024px) and (min-height: 1020px),
-       (min-width: 1025px) and (max-width: 1200px) and (min-height: 1020px) and (orientation: portrait) {
+(min-width: 1025px) and (max-width: 1200px) and (min-height: 1020px) and (orientation: portrait) {
     #hero-boy-stage {
         height: min(60dvh, 96vw, 880px) !important;
         max-height: 64dvh !important;
@@ -1207,6 +1251,7 @@ body.page-home .page-wrapper {
 /* Tall Modern Portrait Phones (iPhone X/XR/12-17, Pixel, Galaxy S/Ultra):
    Extend full page + character to bottom edge behind floating browser bars & home indicator */
 @media (min-width: 360px) and (max-width: 599px) and (min-height: 700px) and (orientation: portrait) {
+
     html.page-home-html,
     html:has(body.page-home),
     body.page-home,
@@ -2173,8 +2218,9 @@ body.page-home .page-wrapper {
 
 /* Prevent iOS Safari zoom-on-focus on touch devices */
 @media (max-width: 1024px),
-       (min-width: 600px) and (max-width: 1200px) and (orientation: portrait),
-       (min-width: 600px) and (max-width: 1440px) and (hover: none) and (pointer: coarse) {
+(min-width: 600px) and (max-width: 1200px) and (orientation: portrait),
+(min-width: 600px) and (max-width: 1440px) and (hover: none) and (pointer: coarse) {
+
     .contact-form-card input,
     .contact-form-card textarea {
         font-size: 16px !important;
@@ -2185,6 +2231,7 @@ body.page-home .page-wrapper {
    12. SUBPAGES — BIG & BIGGEST DESKTOP / MONITORS (BenQ QHD/4K & iMac >= 1920px)
    ========================================================================== */
 @media (min-width: 1920px) {
+
     .about-hero-container,
     .why-hero-container,
     .contact-hero-container {
@@ -2209,6 +2256,7 @@ body.page-home .page-wrapper {
 }
 
 @media (min-width: 2400px) {
+
     .about-hero-container,
     .why-hero-container,
     .contact-hero-container {
@@ -2273,7 +2321,8 @@ body.page-home .page-wrapper {
    13. SUBPAGES — TABLETS (600px - 1200px Portrait & Touch Landscape)
    ========================================================================== */
 @media (max-width: 1024px),
-       (min-width: 600px) and (max-width: 1200px) and (orientation: portrait) {
+(min-width: 600px) and (max-width: 1200px) and (orientation: portrait) {
+
     .about-hero-container,
     .why-hero-container,
     .contact-hero-container {
@@ -2305,8 +2354,113 @@ body.page-home .page-wrapper {
     }
 }
 
+/* Tablet Unified Margins, Top Alignment & Scrollbar-When-Needed Across All 5 Subpages */
+@media (min-width: 600px) and (max-width: 1024px) and (min-height: 521px),
+(min-width: 600px) and (max-width: 1200px) and (min-height: 521px) and (orientation: portrait),
+(min-width: 600px) and (max-width: 1440px) and (min-height: 521px) and (hover: none) and (pointer: coarse) {
+
+    html.html-page-about,
+    html.html-page-why-choose,
+    html.html-page-vision-mission,
+    html.html-page-faq,
+    html.html-page-contact {
+        min-height: 100dvh !important;
+        height: auto !important;
+        overflow-x: clip !important;
+        overflow-y: auto !important;
+    }
+
+    html.html-page-about,
+    html.html-page-contact {
+        min-height: 0 !important;
+        overflow-y: visible !important;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    body.page-about,
+    body.page-why-choose,
+    body.page-vision-mission,
+    body.page-faq,
+    body.page-contact {
+        min-height: 100dvh !important;
+        height: auto !important;
+        overflow-x: clip !important;
+        overflow-y: visible !important;
+    }
+
+    body.page-about,
+    body.page-contact {
+        padding-bottom: 0 !important;
+    }
+
+    body.page-about main,
+    body.page-why-choose main,
+    body.page-vision-mission main,
+    body.page-faq main,
+    body.page-contact main,
+    body.page-about section#about,
+    body.page-why-choose section#why-choose-us,
+    body.page-vision-mission section#vision-mission,
+    body.page-faq section#faq,
+    body.page-contact section#contact {
+        justify-content: flex-start !important;
+        overflow: clip !important;
+    }
+
+    body.page-about main,
+    body.page-about section#about,
+    body.page-contact main,
+    body.page-contact section#contact {
+        overflow: visible !important;
+    }
+
+    body.page-about .about-right-col {
+        overflow: clip;
+    }
+
+    .about-hero-container,
+    .why-hero-container,
+    .vm-hero-container,
+    .faq-hero-container,
+    .contact-hero-container {
+        width: 100%;
+        max-width: min(92vw, 860px);
+        margin: 0 auto;
+        padding: clamp(24px, 3.2dvh, 40px) clamp(22px, 4vw, 38px) clamp(28px, 3.8dvh, 44px);
+        gap: clamp(20px, 3vh, 32px);
+    }
+
+    .vm-hero-container,
+    .faq-hero-container {
+        justify-content: flex-start;
+    }
+
+    .about-left-col,
+    .why-left-col,
+    .contact-left-col,
+    .vm-header-wrap,
+    .vm-cards-grid,
+    .faq-header-wrap,
+    .faq-accordion-list,
+    .contact-form-card {
+        max-width: 100%;
+    }
+}
+
 /* Tablet Portrait Typography & Spacing (600px - 899px, height > 520px) */
 @media (min-width: 600px) and (max-width: 899px) and (min-height: 521px) {
+    body.page-about .about-hero-container {
+        gap: clamp(44px, 6.2dvh, 72px);
+    }
+
+    body.page-why-choose .why-hero-container {
+        gap: clamp(32px, 4.4dvh, 52px);
+    }
+
+    body.page-about .about-illustration-box img {
+        max-height: clamp(280px, 40dvh, 440px);
+    }
+
     .about-hero-title {
         font-size: clamp(32px, 4.8vw, 44px) !important;
         line-height: 1.14 !important;
@@ -2383,14 +2537,40 @@ body.page-home .page-wrapper {
     }
 }
 
+/* Normal / 11-inch Tablet Portrait About Us Illustration Sizing (800px - 899px: iPad Air 4/5, iPad PRO 11, Galaxy Tab S7) */
+@media (min-width: 800px) and (max-width: 899px) and (min-height: 521px) {
+    body.page-about .about-hero-container {
+        gap: clamp(32px, 4.2dvh, 52px);
+    }
+
+    body.page-about .about-illustration-box {
+        max-width: min(70vw, 560px);
+    }
+
+    body.page-about .about-illustration-box img {
+        max-height: clamp(380px, 46dvh, 540px);
+    }
+}
+
 /* Large Tablet Portrait Sizing (900px - 1200px, portrait, height > 520px: Surface Pro, iPad Pro 12.9/13, Galaxy Tab Ultra) */
 @media (min-width: 900px) and (max-width: 1200px) and (min-height: 521px) and (orientation: portrait) {
+
     .about-hero-container,
     .why-hero-container,
+    .vm-hero-container,
+    .faq-hero-container,
     .contact-hero-container {
-        max-width: min(90vw, 920px);
-        gap: clamp(24px, 3.2vh, 40px);
-        padding: clamp(24px, 3vh, 40px) clamp(28px, 4vw, 48px) clamp(36px, 4.5vh, 56px);
+        max-width: min(90vw, 960px);
+        gap: clamp(24px, 3.2vh, 38px);
+        padding: clamp(28px, 3.5dvh, 48px) clamp(28px, 4vw, 48px) clamp(32px, 4.2dvh, 52px);
+    }
+
+    body.page-about .about-hero-container {
+        gap: clamp(52px, 6.5dvh, 84px);
+    }
+
+    body.page-why-choose .why-hero-container {
+        gap: clamp(38px, 4.8dvh, 60px);
     }
 
     .about-left-col,
@@ -2437,6 +2617,14 @@ body.page-home .page-wrapper {
         max-height: clamp(320px, 38dvh, 480px);
     }
 
+    body.page-about .about-illustration-box {
+        max-width: min(68vw, 600px);
+    }
+
+    body.page-about .about-illustration-box img {
+        max-height: clamp(380px, 46dvh, 580px);
+    }
+
     .why-cards-grid {
         max-width: 100%;
         gap: 16px;
@@ -2462,12 +2650,6 @@ body.page-home .page-wrapper {
         font-size: clamp(13px, 1.4vw, 15px);
     }
 
-    .vm-hero-container {
-        max-width: min(90vw, 920px);
-        gap: clamp(18px, 2.4vh, 30px);
-        padding: clamp(20px, 2.8vh, 36px) clamp(24px, 4vw, 44px);
-    }
-
     .vm-hero-title,
     .faq-hero-title {
         font-size: clamp(38px, 4.2vw, 48px) !important;
@@ -2480,7 +2662,7 @@ body.page-home .page-wrapper {
     }
 
     .vm-cards-grid {
-        max-width: 860px;
+        max-width: 100%;
         gap: 22px;
     }
 
@@ -2509,13 +2691,8 @@ body.page-home .page-wrapper {
         font-size: clamp(14px, 1.5vw, 16px);
     }
 
-    .faq-hero-container {
-        max-width: min(90vw, 920px);
-        gap: clamp(18px, 2.4vh, 28px);
-        padding: clamp(20px, 2.8vh, 36px) clamp(24px, 4vw, 44px);
-    }
-
     .faq-accordion-list {
+        max-width: 100%;
         gap: 12px;
     }
 
@@ -2537,20 +2714,29 @@ body.page-home .page-wrapper {
     }
 
     .contact-form-card {
-        max-width: 780px;
+        max-width: 100%;
         padding: 28px 32px !important;
     }
 }
 
-/* Small Tablet Portrait (600px - 767px): tighten vertical spacing so pages fit cleanly without unnecessary scroll */
-@media (min-width: 600px) and (max-width: 767px) and (min-height: 521px) {
+/* Small Tablet Portrait (600px - 799px, height >= 521px: 600px/720px tablets & iPad Mini 768x1024) */
+@media (min-width: 600px) and (max-width: 799px) and (min-height: 521px) {
+
     .about-hero-container,
     .why-hero-container,
     .vm-hero-container,
     .faq-hero-container,
     .contact-hero-container {
-        padding: 14px 24px 18px;
-        gap: 14px;
+        padding: clamp(22px, 2.8dvh, 32px) clamp(26px, 4.5vw, 40px) clamp(22px, 2.8dvh, 32px);
+        gap: 16px;
+    }
+
+    body.page-about .about-hero-container {
+        gap: clamp(28px, 4.2dvh, 46px);
+    }
+
+    body.page-why-choose .why-hero-container {
+        gap: clamp(24px, 3.4dvh, 36px);
     }
 
     .about-left-col,
@@ -2559,48 +2745,254 @@ body.page-home .page-wrapper {
         gap: 10px;
     }
 
-    .about-illustration-box img,
+    .about-hero-title {
+        font-size: clamp(29px, 4.4vw, 36px) !important;
+        line-height: 1.13 !important;
+    }
+
+    .about-hero-desc {
+        font-size: clamp(14px, 1.9vw, 15.5px) !important;
+        line-height: 1.48 !important;
+    }
+
+    .why-cards-grid {
+        gap: 10px;
+    }
+
+    .why-feature-card {
+        padding: 10px 13px;
+        border-radius: 16px;
+    }
+
+    .why-card-icon-wrap {
+        width: 38px;
+        height: 38px;
+        min-width: 38px;
+    }
+
+    .why-card-title {
+        font-size: clamp(13.5px, 1.8vw, 15px);
+    }
+
+    .why-card-desc {
+        font-size: clamp(11.5px, 1.5vw, 13px);
+    }
+
     .why-illustration-box img {
-        max-height: clamp(200px, 28dvh, 260px);
+        max-height: clamp(200px, 30dvh, 280px);
+    }
+
+    body.page-about .about-illustration-box img {
+        max-height: clamp(270px, 39dvh, 380px);
+    }
+
+    .vm-hero-title,
+    .faq-hero-title {
+        font-size: clamp(27px, 4.1vw, 35px) !important;
+    }
+
+    .vm-hero-desc,
+    .faq-hero-desc {
+        font-size: clamp(13.5px, 1.8vw, 15px) !important;
+        line-height: 1.44 !important;
+    }
+
+    .vm-cards-grid {
+        gap: 12px;
     }
 
     .vm-card {
-        padding: 15px 20px;
+        padding: 14px 18px;
+        border-radius: 18px;
     }
 
     .vm-card-header {
-        margin-bottom: 8px;
+        margin-bottom: 6px;
+    }
+
+    .vm-card-icon-wrap {
+        width: 42px;
+        height: 42px;
+    }
+
+    .vm-card-title {
+        font-size: clamp(17px, 2.3vw, 20px);
+    }
+
+    .vm-card-subtitle {
+        font-size: clamp(11px, 1.45vw, 12.5px);
     }
 
     .vm-card-desc {
-        margin-bottom: 10px;
-        font-size: 13px;
-        line-height: 1.44;
+        margin-bottom: 8px;
+        font-size: clamp(12.5px, 1.65vw, 13.8px);
+        line-height: 1.4;
     }
 
     .vm-checklist {
-        gap: 6px;
+        gap: 5px;
     }
 
     .vm-point-text {
-        font-size: 12.5px;
-        line-height: 1.35;
+        font-size: clamp(12px, 1.55vw, 13.2px);
+        line-height: 1.32;
     }
 
-    .contact-form-card {
-        padding: 18px 22px !important;
+    .faq-accordion-list {
+        gap: 9px;
+    }
+
+    .faq-card-btn {
+        padding: 11px 16px;
+    }
+
+    .faq-card-question {
+        font-size: clamp(14px, 1.85vw, 16px);
+    }
+
+    .faq-card-answer {
+        font-size: clamp(12.5px, 1.65vw, 14px);
+        padding: 6px 16px 12px;
+    }
+
+    body.page-contact .contact-hero-title {
+        font-size: clamp(32px, 4.6vw, 42px) !important;
+    }
+
+    body.page-contact .contact-hero-container {
+        gap: 14px;
+    }
+
+    body.page-contact .contact-left-col {
+        gap: 8px;
+    }
+
+    body.page-contact .contact-info-wrap {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        align-items: start;
+    }
+
+    body.page-contact .contact-info-wrap > div + div {
+        margin-top: 0 !important;
+    }
+
+    body.page-contact .contact-form-card {
+        padding: 15px 18px !important;
+    }
+
+    body.page-contact .contact-form-card h3 {
+        margin-bottom: 8px !important;
+    }
+
+    body.page-contact .contact-form-card textarea {
+        max-height: 72px;
     }
 }
 
-/* Tablet Landscape (820px - 1440px wide, landscape, height >= 521px): restore 2-column grid cleanly */
+/* Contact Us — Compact Tablets & Unfolded Foldables (600px - 899px portrait height <= 1120px, & 900px - 1024px portrait height <= 900px) */
+@media (min-width: 600px) and (max-width: 899px) and (min-height: 521px) and (max-height: 1120px) and (orientation: portrait),
+       (min-width: 900px) and (max-width: 1024px) and (min-height: 521px) and (max-height: 900px) and (orientation: portrait) {
+    body.page-contact .contact-hero-container {
+        padding-top: 16px;
+        padding-bottom: 20px;
+        gap: 14px;
+    }
+
+    body.page-contact .contact-left-col {
+        gap: 10px;
+    }
+
+    body.page-contact .contact-info-wrap {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+        align-items: start;
+    }
+
+    body.page-contact .contact-info-wrap > div + div {
+        margin-top: 0 !important;
+    }
+
+    body.page-contact .contact-form-card {
+        padding: 16px 20px !important;
+    }
+
+    body.page-contact .contact-form-card h3 {
+        margin-bottom: 10px !important;
+    }
+
+    body.page-contact .contact-form-card textarea {
+        max-height: 74px;
+    }
+}
+
+/* About Us — Unfolded Foldables & Compact-Height Tablets (e.g. Galaxy Fold2 Unfolded): keep 1-screen fit without clipping */
+@media (min-width: 600px) and (max-width: 799px) and (min-height: 521px) and (max-height: 920px),
+       (min-width: 800px) and (max-width: 899px) and (min-height: 521px) and (max-height: 1120px) and (min-aspect-ratio: 4/5) and (orientation: portrait) {
+    body.page-about .about-hero-container {
+        padding-top: 18px;
+        padding-bottom: 22px;
+        gap: clamp(24px, 3.6dvh, 38px);
+    }
+
+    body.page-about .about-illustration-box img {
+        max-height: clamp(260px, 35dvh, 365px);
+    }
+}
+
+/* Tablet Landscape (820px - 1440px wide, landscape, height >= 521px): restore centered 2-column grid with unified margins */
 @media (min-width: 820px) and (max-width: 1024px) and (orientation: landscape) and (min-height: 521px),
-       (min-width: 820px) and (max-width: 1440px) and (max-height: 1100px) and (min-height: 521px) and (orientation: landscape) and (hover: none) and (pointer: coarse) {
+(min-width: 820px) and (max-width: 1440px) and (max-height: 1100px) and (min-height: 521px) and (orientation: landscape) and (hover: none) and (pointer: coarse) {
+
+    body.page-about main,
+    body.page-why-choose main,
+    body.page-vision-mission main,
+    body.page-faq main,
+    body.page-contact main,
+    body.page-about section#about,
+    body.page-why-choose section#why-choose-us,
+    body.page-vision-mission section#vision-mission,
+    body.page-faq section#faq,
+    body.page-contact section#contact {
+        justify-content: center !important;
+    }
+
+    .about-hero-container,
+    .why-hero-container,
+    .vm-hero-container,
+    .faq-hero-container,
+    .contact-hero-container {
+        max-width: min(92vw, 1320px);
+        padding: clamp(20px, 3dvh, 36px) clamp(22px, 3.8vw, 42px);
+    }
+
     .about-hero-container,
     .why-hero-container,
     .contact-hero-container {
         grid-template-columns: 1.1fr 0.9fr;
-        max-width: min(94vw, 1280px);
         gap: clamp(20px, 3vw, 40px);
+    }
+
+    body.page-about .about-hero-container {
+        gap: clamp(28px, 4vw, 56px);
+    }
+
+    body.page-why-choose .why-hero-container {
+        gap: clamp(28px, 4vw, 56px);
+    }
+
+    body.page-contact .contact-info-wrap {
+        display: block;
+    }
+
+    body.page-contact .contact-info-wrap > div + div {
+        margin-top: 16px !important;
+    }
+
+    .contact-form-card {
+        max-width: 540px;
     }
 
     .about-illustration-box img,
@@ -2610,7 +3002,19 @@ body.page-home .page-wrapper {
 
     .vm-cards-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        max-width: min(94vw, 1220px);
+        max-width: 100%;
+    }
+}
+
+@media (min-width: 900px) and (max-width: 1440px) and (max-height: 1100px) and (min-height: 521px) and (orientation: landscape) and (hover: none) and (pointer: coarse) {
+
+    .about-hero-container,
+    .why-hero-container,
+    .vm-hero-container,
+    .faq-hero-container,
+    .contact-hero-container {
+        padding-left: clamp(28px, 4vw, 48px);
+        padding-right: clamp(28px, 4vw, 48px);
     }
 }
 
@@ -2618,13 +3022,60 @@ body.page-home .page-wrapper {
    14. SUBPAGES — MOBILE PORTRAIT TIERS (Very Small -> Biggest <= 599px)
    ========================================================================== */
 @media (max-width: 599px) {
+    html.html-page-about,
+    html.html-page-why-choose,
+    html.html-page-vision-mission,
+    html.html-page-faq,
+    html.html-page-contact {
+        min-height: 0 !important;
+        height: auto !important;
+        overflow-x: clip !important;
+        overflow-y: visible !important;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    body.page-about,
+    body.page-why-choose,
+    body.page-vision-mission,
+    body.page-faq,
+    body.page-contact {
+        min-height: 100dvh !important;
+        height: auto !important;
+        padding-bottom: 0 !important;
+        overflow-x: clip !important;
+        overflow-y: visible !important;
+    }
+
+    body.page-about main,
+    body.page-why-choose main,
+    body.page-vision-mission main,
+    body.page-faq main,
+    body.page-contact main,
+    body.page-about section#about,
+    body.page-why-choose section#why-choose-us,
+    body.page-vision-mission section#vision-mission,
+    body.page-faq section#faq,
+    body.page-contact section#contact {
+        justify-content: flex-start !important;
+        overflow: visible !important;
+    }
+
+    .about-right-col,
+    .why-right-col {
+        overflow: clip;
+    }
+
     .about-hero-container,
     .why-hero-container,
     .vm-hero-container,
-    .faq-hero-container,
     .contact-hero-container {
-        padding: 16px 16px calc(28px + env(safe-area-inset-bottom, 0px));
-        gap: 18px;
+        padding: clamp(18px, 2.8dvh, 26px) 16px clamp(32px, 4.5dvh, 48px);
+        gap: 14px;
+    }
+
+    .faq-hero-container {
+        padding: clamp(18px, 2.8dvh, 26px) 16px clamp(52px, 7.2dvh, 72px);
+        gap: 14px;
     }
 
     .about-hero-title {
@@ -2700,37 +3151,54 @@ body.page-home .page-wrapper {
 
     /* Vision & Mission on Mobile */
     .vm-hero-title {
-        font-size: clamp(24px, 6.8vw, 32px) !important;
+        font-size: clamp(24px, 6.8vw, 31px) !important;
     }
 
     .vm-hero-desc {
-        font-size: clamp(13px, 3.5vw, 15px) !important;
+        font-size: clamp(13px, 3.4vw, 14.5px) !important;
+        line-height: 1.44 !important;
+    }
+
+    .vm-cards-grid {
+        gap: 10px;
     }
 
     .vm-card {
-        padding: 16px;
-        border-radius: 18px;
+        padding: 13px 14px;
+        border-radius: 16px;
+    }
+
+    .vm-card-header {
+        margin-bottom: 6px;
+        gap: 10px;
     }
 
     .vm-card-icon-wrap {
-        width: 44px;
-        height: 44px;
+        width: 40px;
+        height: 40px;
     }
 
     .vm-card-title {
-        font-size: 18px;
+        font-size: 17px;
     }
 
     .vm-card-subtitle {
-        font-size: 11.5px;
+        font-size: 11px;
     }
 
     .vm-card-desc {
-        font-size: 13px;
+        font-size: 12.5px;
+        line-height: 1.38;
+        margin-bottom: 8px;
+    }
+
+    .vm-checklist {
+        gap: 5px;
     }
 
     .vm-point-text {
-        font-size: 12.5px;
+        font-size: 12px;
+        line-height: 1.32;
     }
 
     /* FAQ on Mobile */
@@ -2772,12 +3240,17 @@ body.page-home .page-wrapper {
 
 /* Very Small Mobile (<= 359px): Allow stats row wrap cleanly if needed */
 @media (max-width: 359px) {
+
     .about-hero-container,
     .why-hero-container,
     .vm-hero-container,
     .faq-hero-container,
     .contact-hero-container {
-        padding: 12px 12px calc(24px + env(safe-area-inset-bottom, 0px));
+        padding: 14px 12px clamp(32px, 5dvh, 46px);
+    }
+
+    body.page-why-choose .why-hero-container {
+        gap: 22px;
     }
 
     .about-stats-row {
@@ -2790,20 +3263,25 @@ body.page-home .page-wrapper {
     }
 }
 
-/* Small Mobile Subpages (360px - 389px): fit About and collapsed FAQ cleanly without unnecessary scroll */
+/* Small Mobile Subpages (360px - 389px): fit Why Choose Us and collapsed FAQ cleanly without unnecessary scroll */
 @media (min-width: 360px) and (max-width: 389px) {
-    .about-hero-container,
+
+    .why-hero-container {
+        padding: 18px 14px clamp(28px, 4.2dvh, 44px);
+        gap: 10px;
+    }
+
     .faq-hero-container {
-        padding: 12px 14px 14px;
+        padding: 18px 14px clamp(44px, 6.5dvh, 64px);
         gap: 10px;
     }
 
-    .about-left-col {
-        gap: 10px;
+    body.page-why-choose .why-hero-container {
+        gap: clamp(22px, 3.2dvh, 32px);
     }
 
-    .about-illustration-box img {
-        max-height: 170px;
+    .why-left-col {
+        gap: 10px;
     }
 
     .faq-card-btn {
@@ -2812,10 +3290,147 @@ body.page-home .page-wrapper {
     }
 }
 
+/* About Us — Mobile Devices (iOS & Android, <= 599px): proportional top-anchored layout with scrollbar only when needed */
+@media (max-width: 599px) {
+    body.page-about .about-hero-container {
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        align-items: stretch;
+        flex: 1 0 auto;
+        width: 100%;
+        padding: clamp(16px, 2.5dvh, 24px) clamp(14px, 4.2vw, 22px) clamp(14px, 2.4dvh, 26px);
+        gap: clamp(10px, 1.8dvh, 20px);
+    }
+
+    body.page-about .about-left-col {
+        max-width: 100%;
+        gap: clamp(8px, 1.4dvh, 15px);
+    }
+
+    body.page-about .about-hero-title {
+        font-size: clamp(24px, 7.1vw, 35px) !important;
+        line-height: 1.12 !important;
+    }
+
+    body.page-about .about-hero-desc {
+        font-size: clamp(12.5px, 3.55vw, 16px) !important;
+        line-height: 1.5 !important;
+        max-width: 100% !important;
+    }
+
+    body.page-about .about-stats-row {
+        justify-content: space-between;
+        gap: clamp(4px, 1.8vw, 12px);
+        padding-top: clamp(2px, 0.6dvh, 8px);
+    }
+
+    body.page-about .about-stat-col {
+        gap: clamp(4px, 1.4vw, 8px);
+    }
+
+    body.page-about .about-stat-icon {
+        width: clamp(18px, 5vw, 24px) !important;
+        height: clamp(18px, 5vw, 24px) !important;
+    }
+
+    body.page-about .about-stat-value {
+        font-size: clamp(15.5px, 4.5vw, 21px) !important;
+    }
+
+    body.page-about .about-stat-label {
+        font-size: clamp(9.5px, 2.75vw, 12.5px) !important;
+    }
+
+    body.page-about .about-stat-divider {
+        height: clamp(22px, 6vw, 28px);
+    }
+
+    body.page-about .about-right-col {
+        flex: 1 1 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        min-height: 0;
+    }
+
+    body.page-about .about-illustration-box {
+        max-width: min(76vw, 350px);
+        width: 100%;
+    }
+
+    body.page-about .about-illustration-box img {
+        max-height: clamp(185px, 32dvh, 330px);
+        width: auto;
+        max-width: 100%;
+    }
+}
+
+@media (max-width: 599px) and (min-height: 760px) {
+    body.page-about .about-illustration-box img {
+        max-height: clamp(235px, 35.5dvh, 350px);
+    }
+}
+
+@media (max-width: 359px) {
+    body.page-about .about-hero-container {
+        padding: 14px 12px 16px;
+        gap: 10px;
+    }
+
+    body.page-about .about-left-col {
+        gap: 8px;
+    }
+
+    body.page-about .about-hero-title {
+        font-size: clamp(21px, 6.8vw, 25px) !important;
+    }
+
+    body.page-about .about-hero-desc {
+        font-size: clamp(12px, 3.6vw, 13.5px) !important;
+        line-height: 1.44 !important;
+    }
+
+    body.page-about .about-illustration-box {
+        max-width: min(72vw, 240px);
+    }
+
+    body.page-about .about-illustration-box img {
+        max-height: clamp(160px, 30dvh, 210px);
+    }
+}
+
+/* Normal Mobile (390px - 599px): enlarge Why Choose Us illustration and add breathing gap below cards */
+@media (min-width: 390px) and (max-width: 599px) {
+    body.page-why-choose .why-hero-container {
+        gap: clamp(26px, 3.6dvh, 38px);
+    }
+
+    .why-illustration-box {
+        max-width: min(92vw, 440px);
+    }
+
+    .why-illustration-box img {
+        max-height: clamp(230px, 33dvh, 310px);
+    }
+}
+
+/* Big / Biggest Mobile (412px - 599px: Pro Max, Plus, Pixel/Galaxy Ultra): larger Why Choose Us illustration */
+@media (min-width: 412px) and (max-width: 599px) {
+    .why-illustration-box {
+        max-width: min(94vw, 480px);
+    }
+
+    .why-illustration-box img {
+        max-height: clamp(250px, 36dvh, 340px);
+    }
+}
+
 /* Big / Biggest Mobile (414px - 599px): keep Contact form compact enough to fit cleanly on tall phones */
 @media (min-width: 414px) and (max-width: 599px) {
     .contact-hero-container {
-        padding: 12px 18px 16px;
+        padding: clamp(18px, 2.8dvh, 26px) 18px clamp(36px, 5dvh, 52px);
         gap: 12px;
     }
 
@@ -2858,12 +3473,56 @@ body.page-home .page-wrapper {
 
 /* Mobile Landscape for Subpages */
 @media (max-height: 520px) and (max-width: 950px) and (orientation: landscape) {
+    html.html-page-about,
+    html.html-page-why-choose,
+    html.html-page-vision-mission,
+    html.html-page-faq,
+    html.html-page-contact {
+        min-height: 0 !important;
+        height: auto !important;
+        overflow-x: clip !important;
+        overflow-y: visible !important;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    body.page-about,
+    body.page-why-choose,
+    body.page-vision-mission,
+    body.page-faq,
+    body.page-contact {
+        min-height: 100dvh !important;
+        height: auto !important;
+        padding-bottom: 0 !important;
+    }
+
+    body.page-about main,
+    body.page-why-choose main,
+    body.page-vision-mission main,
+    body.page-faq main,
+    body.page-contact main,
+    body.page-about section#about,
+    body.page-why-choose section#why-choose-us,
+    body.page-vision-mission section#vision-mission,
+    body.page-faq section#faq,
+    body.page-contact section#contact {
+        overflow: visible !important;
+    }
+
+    .about-right-col,
+    .why-right-col {
+        overflow: clip;
+    }
+
     .about-hero-container,
     .why-hero-container,
     .contact-hero-container {
         grid-template-columns: 1.15fr 0.85fr;
         gap: 16px;
-        padding: 10px 20px 12px;
+        padding: 16px 20px 24px;
+    }
+
+    body.page-why-choose .why-hero-container {
+        gap: clamp(20px, 3vw, 32px);
     }
 
     .about-left-col {
@@ -2953,8 +3612,8 @@ body.page-home .page-wrapper {
     transform: translate3d(50px, 0, 0) scale(0.96) !important;
     will-change: transform, opacity;
     transition: opacity 0.4s cubic-bezier(0.4, 0, 0.2, 1),
-                transform 0.4s cubic-bezier(0.4, 0, 0.2, 1),
-                visibility 0.4s cubic-bezier(0.4, 0, 0.2, 1) !important;
+        transform 0.4s cubic-bezier(0.4, 0, 0.2, 1),
+        visibility 0.4s cubic-bezier(0.4, 0, 0.2, 1) !important;
 }
 
 .cb-toast-notification.cb-toast-visible,
@@ -2964,7 +3623,7 @@ body.page-home .page-wrapper {
     pointer-events: auto !important;
     transform: translate3d(0, 0, 0) scale(1) !important;
     transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1),
-                transform 0.45s cubic-bezier(0.16, 1, 0.3, 1) !important;
+        transform 0.45s cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
 
 .cb-toast-badge {
@@ -3021,6 +3680,7 @@ body.page-home .page-wrapper {
 }
 
 @media (max-width: 639.98px) {
+
     .cb-toast-notification,
     .toast-top-right-container {
         top: max(14px, env(safe-area-inset-top, 14px)) !important;
